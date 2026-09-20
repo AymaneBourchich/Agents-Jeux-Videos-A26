@@ -5,20 +5,7 @@
 #include "SoftDesignTrainingCharacter.h"
 
 
-static void moveCharacter(ASoftDesignTrainingCharacter* character, FVector desiredDirection, float deltaTime) 
-{
-	FVector velocity = character->getVelocity(desiredDirection, deltaTime);
-	FVector displacement = velocity * deltaTime;
 
-	FRotator newRotation = FMath::RInterpTo(character->GetActorRotation(), velocity.Rotation(), deltaTime, 10.0f);
-
-	character->SetActorLocation(character->GetActorLocation() + displacement, true);
-	character->SetActorRotation(newRotation);
-	character->updateAnimationState();
-
-	if (!velocity.IsNearlyZero())
-		character->SetActorRotation(velocity.Rotation());
-}
 
 void ASDTAIController::Tick(float deltaTime)
 {
@@ -40,7 +27,7 @@ void ASDTAIController::Tick(float deltaTime)
 
 	FVector desiredDirection = FVector(x, y, 0.0f).GetSafeNormal();
 
-	moveCharacter(customCharacter, desiredDirection, deltaTime);
+	customCharacter->updateMovement(desiredDirection, deltaTime);
 
 }
 

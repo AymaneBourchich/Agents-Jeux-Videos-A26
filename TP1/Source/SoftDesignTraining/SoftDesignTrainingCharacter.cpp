@@ -57,6 +57,7 @@ FVector ASoftDesignTrainingCharacter::getVelocity(FVector direction, float delta
     return m_currentVelocity.GetClampedToMaxSize(m_maxSpeed);
 }
 
+
 void ASoftDesignTrainingCharacter::updateAnimationState() 
 {
     bool shouldMove = !m_currentVelocity.IsNearlyZero();
@@ -73,3 +74,22 @@ void ASoftDesignTrainingCharacter::updateAnimationState()
         GetMesh()->Stop();
     }
 }
+
+void ASoftDesignTrainingCharacter::updateMovement(FVector desiredDirection, float deltaTime) 
+{
+    FVector velocity = this->getVelocity(desiredDirection, deltaTime);
+    FVector displacement = velocity * deltaTime;
+
+
+    SetActorLocation(GetActorLocation() + displacement, true);
+
+    if (!velocity.IsNearlyZero())
+    {
+        FRotator newRotation = FMath::RInterpTo(GetActorRotation(), velocity.Rotation(), deltaTime, m_rotationSpeed);
+        SetActorRotation(newRotation);
+    }
+
+    this->updateAnimationState();
+}
+
+
