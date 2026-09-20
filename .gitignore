@@ -1,0 +1,24 @@
+# Visual Studio & IDE files
+.vs/
+.vsconfig
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.db
+*.opendb
+.idea/
+.vscode/
+
+# Unreal Engine build and cache directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+
+# System temp files
+.DS_Store
+Thumbs.db
