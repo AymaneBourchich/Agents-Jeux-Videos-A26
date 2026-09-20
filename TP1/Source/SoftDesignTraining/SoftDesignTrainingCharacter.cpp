@@ -52,9 +52,13 @@ void ASoftDesignTrainingCharacter::OnBeginOverlap(UPrimitiveComponent* Overlappe
 
 FVector ASoftDesignTrainingCharacter::getVelocity(FVector direction, float deltaTime)
 {
-    FVector accelerationDirection = direction.GetSafeNormal() * m_acceleration;
+
+    float inputMagnitude = FMath::Clamp(direction.Size(), 0.0f, 1.0f);
+
+    FVector accelerationDirection = direction.GetSafeNormal() * (m_acceleration * inputMagnitude);
     m_currentVelocity += (accelerationDirection * deltaTime);
-    return m_currentVelocity.GetClampedToMaxSize(m_maxSpeed);
+    float targetMaxSpeed = m_maxSpeed * inputMagnitude;
+    return m_currentVelocity.GetClampedToMaxSize(targetMaxSpeed);
 }
 
 
