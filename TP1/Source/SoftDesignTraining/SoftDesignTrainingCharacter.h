@@ -15,6 +15,9 @@ public:
     virtual void BeginPlay() override;
     virtual void OnCollectPowerUp() {};
     FVector getVelocity(FVector direction, float deltaTime);
+    void updateAnimationState();
+    UPROPERTY(EditAnywhere, Category = "Animation")
+    UAnimSequence* m_runAnimation;
 
 protected:
     UFUNCTION()
@@ -25,7 +28,9 @@ protected:
     FVector m_currentVelocity = FVector::ZeroVector;
 
     float m_maxSpeed = 200.0f;
-    float m_acceleration = 100.0f;
+    float m_acceleration = 200.0f;
+
+    bool isMoving = false;
 
 };
 

@@ -11,6 +11,13 @@
 ASoftDesignTrainingCharacter::ASoftDesignTrainingCharacter()
 {
     GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
+    static ConstructorHelpers::FObjectFinder<UAnimSequence> animFinder(TEXT("/Game/TopDown/Animations/topDown_run.topDown_run"));
+    
+    if (animFinder.Succeeded())
+    {
+        m_runAnimation = animFinder.Object;
+    }
+
 }
 
 void ASoftDesignTrainingCharacter::BeginPlay()
@@ -48,4 +55,21 @@ FVector ASoftDesignTrainingCharacter::getVelocity(FVector direction, float delta
     FVector accelerationDirection = direction.GetSafeNormal() * m_acceleration;
     m_currentVelocity += (accelerationDirection * deltaTime);
     return m_currentVelocity.GetClampedToMaxSize(m_maxSpeed);
+}
+
+void ASoftDesignTrainingCharacter::updateAnimationState() 
+{
+    bool shouldMove = !m_currentVelocity.IsNearlyZero();
+
+    if (shouldMove && !isMoving)
+    {
+        isMoving = true;
+        if (m_runAnimation)
+            GetMesh()->PlayAnimation(m_runAnimation, true);
+    }
+    else if (!shouldMove && isMoving)
+    {
+        isMoving = false;
+        GetMesh()->Stop();
+    }
 }

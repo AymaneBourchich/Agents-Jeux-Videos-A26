@@ -4,17 +4,17 @@
 #include "SoftDesignTraining.h"
 #include "SoftDesignTrainingCharacter.h"
 
+
 static void moveCharacter(ASoftDesignTrainingCharacter* character, FVector desiredDirection, float deltaTime) 
 {
 	FVector velocity = character->getVelocity(desiredDirection, deltaTime);
 	FVector displacement = velocity * deltaTime;
 
-	FRotator currentRotation = character->GetActorRotation();
-	FRotator targetRotation = velocity.Rotation();
-	FRotator newRotation = FMath::RInterpTo(currentRotation, targetRotation, deltaTime, 10.0f);
+	FRotator newRotation = FMath::RInterpTo(character->GetActorRotation(), velocity.Rotation(), deltaTime, 10.0f);
 
 	character->SetActorLocation(character->GetActorLocation() + displacement, true);
 	character->SetActorRotation(newRotation);
+	character->updateAnimationState();
 
 	if (!velocity.IsNearlyZero())
 		character->SetActorRotation(velocity.Rotation());
