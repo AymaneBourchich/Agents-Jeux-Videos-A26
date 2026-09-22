@@ -55,14 +55,39 @@ FVector ASoftDesignTrainingCharacter::getVelocity(FVector direction, float delta
 
     float inputMagnitude = FMath::Clamp(direction.Size(), 0.0f, 1.0f);
 
-    FVector accelerationDirection = direction.GetSafeNormal() * (m_acceleration * inputMagnitude);
-    m_currentVelocity += (accelerationDirection * deltaTime);
-    float targetMaxSpeed = m_maxSpeed * inputMagnitude;
-    return m_currentVelocity.GetClampedToMaxSize(targetMaxSpeed);
+    FVector targetVelocity = direction.GetSafeNormal() * (m_maxSpeed * inputMagnitude);
+
+    m_currentVelocity = FMath::VInterpConstantTo(m_currentVelocity, targetVelocity, deltaTime, m_acceleration);
+
+    return m_currentVelocity;
 }
 
+void ASoftDesignTrainingCharacter::updateMovement(FVector desiredDirection, float deltaTime) 
+{
+    FVector velocity = this->getVelocity(desiredDirection, deltaTime);
+    FVector displacement = velocity * deltaTime;
 
-void ASoftDesignTrainingCharacter::updateAnimationState() 
+    FHitResult hitResult;
+    SetActorLocation(GetActorLocation() + displacement, true, &hitResult);
+
+    if (hitResult.bBlockingHit)
+    {
+        if (FVector::DotProduct(m_currentVelocity, hitResult.ImpactPoint) < 0.0f)
+        {
+            m_currentVelocity = FVector::VectorPlaneProject(m_currentVelocity, hitResult.ImpactNormal);
+        }
+    }
+
+    if (!velocity.IsNearlyZero())
+    {
+        FRotator newRotation = FMath::RInterpTo(GetActorRotation(), velocity.Rotation(), deltaTime, m_rotationSpeed);
+        SetActorRotation(newRotation);
+    }
+
+    this->updateAnimationState();
+}
+
+void ASoftDesignTrainingCharacter::updateAnimationState()
 {
     bool shouldMove = !m_currentVelocity.IsNearlyZero();
 
@@ -77,23 +102,6 @@ void ASoftDesignTrainingCharacter::updateAnimationState()
         isMoving = false;
         GetMesh()->Stop();
     }
-}
-
-void ASoftDesignTrainingCharacter::updateMovement(FVector desiredDirection, float deltaTime) 
-{
-    FVector velocity = this->getVelocity(desiredDirection, deltaTime);
-    FVector displacement = velocity * deltaTime;
-
-
-    SetActorLocation(GetActorLocation() + displacement, true);
-
-    if (!velocity.IsNearlyZero())
-    {
-        FRotator newRotation = FMath::RInterpTo(GetActorRotation(), velocity.Rotation(), deltaTime, m_rotationSpeed);
-        SetActorRotation(newRotation);
-    }
-
-    this->updateAnimationState();
 }
 
 

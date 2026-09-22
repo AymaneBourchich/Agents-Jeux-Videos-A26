@@ -25,22 +25,27 @@ void ASDTAIController::Tick(float deltaTime)
 
 	// Rotate the forward vector by the angle offset around the Z (Yaw) axis
 	FRotator wiggleRotation = FRotator(0.0f, angleOffset, 0.0f);
-	FVector desiredDirection = wiggleRotation.RotateVector(customCharacter->GetActorForwardVector());
+	FVector desiredDirection = customCharacter->GetActorForwardVector();
 
 
 	FVector sourcePoint = customCharacter->GetActorLocation();
-	float detectionDistance = 250.0f;
+	float detectionDistance = 350.0f;
 	FVector targetPoint = sourcePoint + (desiredDirection * detectionDistance);
 
 	FHitResult hitResult;
 	FCollisionQueryParams traceParams(FName(TEXT("AvoidanceTrace")), true);
 	traceParams.AddIgnoredActor(customCharacter); // Ignore self!
 
-	bool hasHitWall = GetWorld()->LineTraceSingleByChannel(
+	float characterRadius = 42.0f;
+	FCollisionShape sweepShape = FCollisionShape::MakeSphere(characterRadius);
+
+	bool hasHitWall = GetWorld()->SweepSingleByChannel(
 		hitResult,
 		sourcePoint,
 		targetPoint,
+		FQuat::Identity,
 		ECC_WorldStatic, // Only detect static obstacles/walls
+		sweepShape,
 		traceParams
 	);
 
@@ -51,13 +56,16 @@ void ASDTAIController::Tick(float deltaTime)
 
 	if (hasHitWall)
 	{
-		FVector slideDirection = FVector::VectorPlaneProject(desiredDirection, hitResult.ImpactNormal).GetSafeNormal();
 
-		desiredDirection = (slideDirection + (hitResult.ImpactNormal * 0.7f)).GetSafeNormal();
+		FVector hitNormal = hitResult.ImpactNormal.IsZero() ? (sourcePoint - hitResult.ImpactPoint).GetSafeNormal() : hitResult.ImpactPoint;
 
-		DrawDebugLine(GetWorld(), hitResult.ImpactPoint, hitResult.ImpactPoint + (hitResult.ImpactNormal * 50.0f), FColor::Yellow, false, -1.0f, 0, 2.0f); 
+		FVector slideDirection = FVector::VectorPlaneProject(desiredDirection, hitNormal).GetSafeNormal();
 
-		speedMultiplier = FMath::Clamp(hitResult.Distance / detectionDistance, 0.2f, 1.0f);
+		desiredDirection = (slideDirection * 2.0f + hitNormal * 0.8f).GetSafeNormal();
+
+		DrawDebugSphere(GetWorld(), hitResult.Location, characterRadius, 12, FColor::Red, false, -1.0f);
+
+		speedMultiplier = FMath::Clamp(hitResult.Distance / detectionDistance, 0.5f, 1.0f);
 	}
 
 	customCharacter->updateMovement(desiredDirection * speedMultiplier, deltaTime);
