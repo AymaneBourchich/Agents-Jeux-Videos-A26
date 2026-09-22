@@ -32,7 +32,7 @@ protected:
 
     float m_maxSpeed = 200.0f;
     float m_acceleration = 800.0f;
-    float m_rotationSpeed = 360.0f;
+    float m_rotationSpeed = 180.0f;
     bool isMoving = false;
 
 };

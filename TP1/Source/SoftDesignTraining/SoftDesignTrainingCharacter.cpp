@@ -67,20 +67,12 @@ void ASoftDesignTrainingCharacter::updateMovement(FVector desiredDirection, floa
     FVector velocity = this->getVelocity(desiredDirection, deltaTime);
     FVector displacement = velocity * deltaTime;
 
-    FHitResult hitResult;
-    SetActorLocation(GetActorLocation() + displacement, true, &hitResult);
-
-    if (hitResult.bBlockingHit)
-    {
-        if (FVector::DotProduct(m_currentVelocity, hitResult.ImpactPoint) < 0.0f)
-        {
-            m_currentVelocity = FVector::VectorPlaneProject(m_currentVelocity, hitResult.ImpactNormal);
-        }
-    }
+    SetActorLocation(GetActorLocation() + displacement, true);
 
     if (!velocity.IsNearlyZero())
     {
-        FRotator newRotation = FMath::RInterpTo(GetActorRotation(), velocity.Rotation(), deltaTime, m_rotationSpeed);
+        FRotator targetRotation = FRotator(0.0f, velocity.Rotation().Yaw, 0.0f);
+        FRotator newRotation = FMath::RInterpTo(GetActorRotation(), targetRotation, deltaTime, m_rotationSpeed);
         SetActorRotation(newRotation);
     }
 

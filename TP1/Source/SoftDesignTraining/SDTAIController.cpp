@@ -44,7 +44,7 @@ void ASDTAIController::Tick(float deltaTime)
 		sourcePoint,
 		targetPoint,
 		FQuat::Identity,
-		ECC_WorldStatic, // Only detect static obstacles/walls
+		ECC_WorldStatic,
 		sweepShape,
 		traceParams
 	);
@@ -57,18 +57,37 @@ void ASDTAIController::Tick(float deltaTime)
 	if (hasHitWall)
 	{
 
-		FVector hitNormal = hitResult.ImpactNormal.IsZero() ? (sourcePoint - hitResult.ImpactPoint).GetSafeNormal() : hitResult.ImpactPoint;
-
+		FVector hitNormal = hitResult.ImpactNormal.IsZero() ? (sourcePoint - hitResult.ImpactPoint).GetSafeNormal() : hitResult.ImpactNormal;
 		FVector slideDirection = FVector::VectorPlaneProject(desiredDirection, hitNormal).GetSafeNormal();
 
-		desiredDirection = (slideDirection * 2.0f + hitNormal * 0.8f).GetSafeNormal();
+		if (slideDirection.IsNearlyZero())
+		{
+			slideDirection = FVector::CrossProduct(hitNormal, FVector::UpVector).GetSafeNormal();
+			
+			if (angleOffset < 0.0f)
+				slideDirection *= -1.0f;
+		}
+		desiredDirection = slideDirection;
+
+		DrawDebugLine(GetWorld(), hitResult.ImpactPoint, hitResult.ImpactPoint + (hitNormal * 100.0f), FColor::Yellow, false, -1.0f, 0, 3.0f);
+
+		// Slide Direction in CYAN
+		DrawDebugLine(GetWorld(), hitResult.ImpactPoint, hitResult.ImpactPoint + (slideDirection * 100.0f), FColor::Cyan, false, -1.0f, 0, 3.0f);
 
 		DrawDebugSphere(GetWorld(), hitResult.Location, characterRadius, 12, FColor::Red, false, -1.0f);
 
-		speedMultiplier = FMath::Clamp(hitResult.Distance / detectionDistance, 0.5f, 1.0f);
+		speedMultiplier = FMath::Clamp(hitResult.Distance / detectionDistance, 0.4f, 1.0f);
+
+		
 	}
 
 	customCharacter->updateMovement(desiredDirection * speedMultiplier, deltaTime);
+
+
+
+
+
+	customCharacter->updateMovement(desiredDirection, deltaTime);
 
 }
 
