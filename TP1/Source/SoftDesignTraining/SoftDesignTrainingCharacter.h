@@ -18,11 +18,16 @@ public:
     FVector getVelocity(FVector direction, float deltaTime);
     void updateAnimationState();
     void updateMovement(FVector desiredDirection, float deltaTime);
+    void removeVelocityIntoWall(const FVector& wallNormal);
 
     UPROPERTY(EditAnywhere, Category = "Animation")
     UAnimSequence* m_runAnimation;
 
 protected:
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Feedback")
+    UAudioComponent* m_pickupAudioComponent;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Feedback")
+    UParticleSystemComponent* m_pickupVFXComponent;
     UFUNCTION()
     virtual void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
@@ -36,4 +41,3 @@ protected:
     bool isMoving = false;
 
 };
-

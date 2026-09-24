@@ -1,96 +1,372 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "SDTAIController.h"
 #include "SoftDesignTraining.h"
 #include "SoftDesignTrainingCharacter.h"
-#include "SDTUtils.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
 #include "DrawDebugHelpers.h"
-
-
-
+#include "SDTUtils.h"
+#include "SDTCollectible.h"
 
 void ASDTAIController::Tick(float deltaTime)
 {
-	Super::Tick(deltaTime);
+    Super::Tick(deltaTime);
 
-	ASoftDesignTrainingCharacter* customCharacter = Cast<ASoftDesignTrainingCharacter>(GetCharacter());
-	if (customCharacter == nullptr)
-	{
-		return;
-	}
+    ASoftDesignTrainingCharacter* character =
+        Cast<ASoftDesignTrainingCharacter>(GetCharacter());
 
-	float time = GetWorld()->GetTimeSeconds();
-	float maxWiggleDegrees = 20.0f;
-	float angleOffset = FMath::Sin(time * 1.2f) * maxWiggleDegrees;
+    if (!character || deltaTime <= 0.0f)
+    {
+        return;
+    }
 
-	// Rotate the forward vector by the angle offset around the Z (Yaw) axis
-	FRotator wiggleRotation = FRotator(0.0f, angleOffset, 0.0f);
-	FVector desiredDirection = customCharacter->GetActorForwardVector();
+    if (avoidanceDirection.IsNearlyZero())
+    {
+        avoidanceDirection =
+            character->GetActorForwardVector().GetSafeNormal2D();
+    }
 
+    if (currentSweepDirection.IsNearlyZero())
+    {
+        currentSweepDirection = avoidanceDirection;
+    }
 
-	FVector sourcePoint = customCharacter->GetActorLocation();
-	float detectionDistance = 350.0f;
-	FVector targetPoint = sourcePoint + (desiredDirection * detectionDistance);
+    FVector desiredDirection = avoidanceDirection;
 
-	FHitResult hitResult;
-	FCollisionQueryParams traceParams(FName(TEXT("AvoidanceTrace")), true);
-	traceParams.AddIgnoredActor(customCharacter); // Ignore self!
+    const FVector sourcePoint = character->GetActorLocation();
+    const float detectionDistance = 150.0f;
 
-	float characterRadius = 42.0f;
-	FCollisionShape sweepShape = FCollisionShape::MakeSphere(characterRadius);
+    const float radius =
+        character->GetCapsuleComponent()->GetScaledCapsuleRadius();
 
-	bool hasHitWall = GetWorld()->SweepSingleByChannel(
-		hitResult,
-		sourcePoint,
-		targetPoint,
-		FQuat::Identity,
-		ECC_WorldStatic,
-		sweepShape,
-		traceParams
-	);
+    FCollisionQueryParams params(
+        FName(TEXT("AvoidanceTrace")), false);
 
-	FColor debugColor = hasHitWall ? FColor::Red : FColor::Green;
-	DrawDebugLine(GetWorld(), sourcePoint, targetPoint, debugColor, false, -1.0f, 0, 3.0f);
+    params.AddIgnoredActor(character);
 
-	float speedMultiplier = 1.0f;
+    const FCollisionShape sphere =
+        FCollisionShape::MakeSphere(radius);
 
-	if (hasHitWall)
-	{
+    const FCollisionShape pickupSphere =
+        FCollisionShape::MakeSphere(radius * 2.5f);
 
-		FVector hitNormal = hitResult.ImpactNormal.IsZero() ? (sourcePoint - hitResult.ImpactPoint).GetSafeNormal() : hitResult.ImpactNormal;
-		FVector slideDirection = FVector::VectorPlaneProject(desiredDirection, hitNormal).GetSafeNormal();
+    FCollisionObjectQueryParams deathObjectTypes;
+    deathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
 
-		if (slideDirection.IsNearlyZero())
-		{
-			slideDirection = FVector::CrossProduct(hitNormal, FVector::UpVector).GetSafeNormal();
-			
-			if (angleOffset < 0.0f)
-				slideDirection *= -1.0f;
-		}
-		desiredDirection = slideDirection;
+    FCollisionObjectQueryParams pickupObjectTypes;
+    pickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
 
-		DrawDebugLine(GetWorld(), hitResult.ImpactPoint, hitResult.ImpactPoint + (hitNormal * 100.0f), FColor::Yellow, false, -1.0f, 0, 3.0f);
+    auto sweepDirection = [&](const FVector& direction, FHitResult& hit)
+        {
+            return GetWorld()->SweepSingleByChannel(
+                hit,
+                sourcePoint,
+                sourcePoint
+                + direction.GetSafeNormal2D() * detectionDistance,
+                FQuat::Identity,
+                ECC_WorldStatic,
+                sphere,
+                params);
+        };
 
-		// Slide Direction in CYAN
-		DrawDebugLine(GetWorld(), hitResult.ImpactPoint, hitResult.ImpactPoint + (slideDirection * 100.0f), FColor::Cyan, false, -1.0f, 0, 3.0f);
+    auto sweepFloor = [&](const FVector& direction, FHitResult& hit)
+        {
+            const FVector floorStart =
+                sourcePoint
+                + direction.GetSafeNormal2D() * detectionDistance;
 
-		DrawDebugSphere(GetWorld(), hitResult.Location, characterRadius, 12, FColor::Red, false, -1.0f);
+            const FVector floorEnd =
+                floorStart - FVector(0.0f, 0.0f, 200.0f);
 
-		speedMultiplier = FMath::Clamp(hitResult.Distance / detectionDistance, 0.4f, 1.0f);
+            return GetWorld()->SweepSingleByObjectType(
+                hit,
+                floorStart,
+                floorEnd,
+                FQuat::Identity,
+                deathObjectTypes,
+                sphere,
+                params);
+        };
 
-		
-	}
+    // Used a wider frontal sphere for pickup detection, might switch to sphere around agent itself
+    auto sweepPickup = [&](const FVector& direction, FHitResult& hit)
+        {
+            const FVector endPoint =
+                sourcePoint
+                + direction.GetSafeNormal2D() * pickupDetectionDistance;
 
-	customCharacter->updateMovement(desiredDirection * speedMultiplier, deltaTime);
+            const bool foundPickup = GetWorld()->SweepSingleByObjectType(
+                hit,
+                sourcePoint,
+                endPoint,
+                FQuat::Identity,
+                pickupObjectTypes,
+                pickupSphere,
+                params);
 
+            if (foundPickup)
+            {
+                // Magenta sphere to visualize collision point when pickup is found, kinda clunky tho
+                DrawDebugSphere(
+                    GetWorld(),
+                    hit.Location,
+                    pickupSphere.GetSphereRadius(),
+                    24,
+                    FColor::Magenta,
+                    false,
+                    -1.0f);
+            }
 
+            return foundPickup;
+        };
 
+    auto directionIsClear = [&](const FVector& direction)
+        {
+            FHitResult wallHit;
+            FHitResult floorHit;
 
+            const bool wallBlocked =
+                sweepDirection(direction, wallHit);
 
-	customCharacter->updateMovement(desiredDirection, deltaTime);
+            const bool floorDangerous =
+                sweepFloor(direction, floorHit);
 
+            return !wallBlocked && !floorDangerous;
+        };
+
+    FHitResult frontHit;
+    FHitResult floorHit;
+    FHitResult pickupHit;
+
+    const bool hasHit =
+        sweepDirection(desiredDirection, frontHit);
+
+    const bool hasDeathFloorAhead =
+        sweepFloor(desiredDirection, floorHit);
+
+    const bool hasPickupAhead =
+        sweepPickup(desiredDirection, pickupHit);
+
+    float speedMultiplier = 1.0f;
+
+    FVector pickupDirection = FVector::ZeroVector;
+    bool canPursuePickup = false;
+
+    if (hasPickupAhead)
+    {
+        ASDTCollectible* pickup =
+            Cast<ASDTCollectible>(pickupHit.GetActor());
+
+        if (pickup && !pickup->IsOnCooldown())
+        {
+            pickupDirection =
+                (pickup->GetActorLocation() - sourcePoint)
+                .GetSafeNormal2D();
+
+            canPursuePickup =
+                !pickupDirection.IsNearlyZero();
+        }
+    }
+
+    // Death floor avoidance is the number 1 priority currently
+    const bool mustAvoid =
+        hasDeathFloorAhead || hasHit;
+
+    if (mustAvoid)
+    {
+        FVector obstacleNormal = FVector::ZeroVector;
+
+        if (hasDeathFloorAhead)
+        {
+            obstacleNormal =
+                -desiredDirection.GetSafeNormal2D();
+        }
+        else if (frontHit.bStartPenetrating ||
+            FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
+        {
+            speedMultiplier = 0.0f;
+        }
+        else
+        {
+            obstacleNormal =
+                frontHit.ImpactNormal.GetSafeNormal2D();
+        }
+
+        if (!obstacleNormal.IsNearlyZero())
+        {
+            DrawDebugLine(
+                GetWorld(),
+                frontHit.ImpactPoint,
+                frontHit.ImpactPoint
+                + obstacleNormal * 100.0f,
+                FColor::Yellow,
+                false,
+                -1.0f,
+                0,
+                3.0f);
+
+            FVector tangent =
+                FVector::CrossProduct(
+                    obstacleNormal,
+                    FVector::UpVector)
+                .GetSafeNormal();
+
+            if (FVector::DotProduct(
+                tangent, desiredDirection) < 0.0f)
+            {
+                tangent *= -1.0f;
+            }
+
+            FHitResult firstWallHit;
+            FHitResult secondWallHit;
+            FHitResult firstFloorHit;
+            FHitResult secondFloorHit;
+
+            const bool firstBlocked =
+                sweepDirection(
+                    tangent,
+                    firstWallHit);
+
+            const bool secondBlocked =
+                sweepDirection(
+                    -tangent,
+                    secondWallHit);
+
+            const bool firstDangerous =
+                sweepFloor(
+                    tangent,
+                    firstFloorHit);
+
+            const bool secondDangerous =
+                sweepFloor(
+                    -tangent,
+                    secondFloorHit);
+
+            const float firstClearance =
+                firstBlocked
+                ? firstWallHit.Distance
+                : detectionDistance;
+
+            const float secondClearance =
+                secondBlocked
+                ? secondWallHit.Distance
+                : detectionDistance;
+
+            const bool firstUsable =
+                !firstDangerous &&
+                firstClearance >= 40.0f;
+
+            const bool secondUsable =
+                !secondDangerous &&
+                secondClearance >= 40.0f;
+
+            if (firstUsable || secondUsable)
+            {
+                if (secondUsable &&
+                    (!firstUsable ||
+                        secondClearance >
+                        firstClearance + 10.0f))
+                {
+                    tangent *= -1.0f;
+                }
+
+                desiredDirection = tangent;
+                speedMultiplier = 0.6f;
+            }
+            else
+            {
+                const FVector backwardDirection =
+                    -desiredDirection;
+
+                if (directionIsClear(
+                    backwardDirection))
+                {
+                    desiredDirection =
+                        backwardDirection;
+
+                    speedMultiplier = 0.6f;
+                }
+                else
+                {
+                    speedMultiplier = 0.0f;
+                }
+            }
+        }
+    }
+
+    else if (canPursuePickup)
+    {
+        desiredDirection = pickupDirection;
+        speedMultiplier = 1.0f;
+    }
+
+    avoidanceDirection = desiredDirection;
+
+    const FRotator sweepRotation =
+        FMath::RInterpConstantTo(
+            currentSweepDirection.Rotation(),
+            desiredDirection.Rotation(),
+            deltaTime,
+            sweepTurnSpeed);
+
+    currentSweepDirection =
+        sweepRotation.Vector().GetSafeNormal2D();
+
+    FHitResult visibleWallHit;
+    FHitResult visibleFloorHit;
+
+    const bool visibleWallDetected =
+        sweepDirection(
+            currentSweepDirection,
+            visibleWallHit);
+
+    const bool visibleFloorDetected =
+        sweepFloor(
+            currentSweepDirection,
+            visibleFloorHit);
+
+    const FVector visibleEnd =
+        sourcePoint
+        + currentSweepDirection
+        * detectionDistance;
+
+    DrawDebugLine(
+        GetWorld(),
+        sourcePoint,
+        visibleEnd,
+        visibleWallDetected
+        ? FColor::Red
+        : FColor::Green,
+        false,
+        -1.0f,
+        0,
+        3.0f);
+
+    DrawDebugLine(
+        GetWorld(),
+        visibleEnd,
+        visibleEnd
+        - FVector(0.0f, 0.0f, 200.0f),
+        visibleFloorDetected
+        ? FColor::Red
+        : FColor::Green,
+        false,
+        -1.0f,
+        0,
+        2.0f);
+
+    DrawDebugDirectionalArrow(
+        GetWorld(),
+        sourcePoint,
+        sourcePoint
+        + currentSweepDirection * 100.0f,
+        20.0f,
+        FColor::Cyan,
+        false,
+        -1.0f,
+        0,
+        3.0f);
+
+    character->updateMovement(
+        desiredDirection * speedMultiplier,
+        deltaTime);
 }
-
-
-
-
