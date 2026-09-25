@@ -86,11 +86,11 @@ FVector ASDTAIController::resolvePickupDecision(const FVector& characterLocation
 
 }
 
-void ASDTAIController::tryGetObstacleNormal(const bool hasDeathFloorAhead, FVector& obstacleNormal, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit)
+FVector ASDTAIController::computeObstacleNormal(const bool hasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit)
 {
     if (hasDeathFloorAhead)
     {
-        obstacleNormal = -desiredDirection.GetSafeNormal2D();
+        return -desiredDirection.GetSafeNormal2D();
     }
     else if (frontHit.bStartPenetrating || FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
     {
@@ -98,8 +98,75 @@ void ASDTAIController::tryGetObstacleNormal(const bool hasDeathFloorAhead, FVect
     }
     else
     {
-        obstacleNormal = frontHit.ImpactNormal.GetSafeNormal2D();
+        return frontHit.ImpactNormal.GetSafeNormal2D();
     }
+
+    return FVector::ZeroVector;
+
+}
+
+FVector ASDTAIController::computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection)
+{
+    FVector tangent = FVector::CrossProduct(obstacleNormal, FVector::UpVector).GetSafeNormal();
+
+    if (FVector::DotProduct(tangent, desiredDirection) < 0.0f)
+    {
+        tangent *= -1.0f;
+    }
+
+    return tangent;
+
+}
+
+FVector ASDTAIController::resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier)
+{
+
+    FVector escapeDirection; 
+
+    FHitResult firstWallHit;
+    FHitResult secondWallHit;
+
+    FHitResult firstFloorHit;
+    FHitResult secondFloorHit;
+
+    const bool isEscape1Blocked = sweepDirection(characterLocation, tangent, firstWallHit);
+    const bool isEscape2Blocked = sweepDirection(characterLocation, -tangent, secondWallHit);
+
+    const bool isEscape1Deadly = sweepFloor(characterLocation, tangent, firstFloorHit);
+    const bool isEscape2Deadly = sweepFloor(characterLocation, -tangent, secondFloorHit);
+
+    const float escape1Distance = isEscape1Blocked ? firstWallHit.Distance : DetectionDistance;
+    const float escape2Distance = isEscape2Blocked ? secondWallHit.Distance : DetectionDistance;
+
+    const bool isEscape1Usable = !isEscape1Deadly && escape1Distance >= 40.0f;
+    const bool isEscape2Usable = !isEscape2Deadly && escape2Distance >= 40.0f;
+
+    if (isEscape1Usable || isEscape2Usable)
+    {
+        if (isEscape2Usable && (!isEscape1Usable || escape2Distance > escape1Distance + 10.0f))
+        {
+            tangent *= -1.0f;
+        }
+
+        escapeDirection = tangent;
+        speedMultiplier = 0.6f;
+    }
+    else
+    {
+        const FVector backwardDirection = -desiredDirection;
+
+        if (isDirectionClear(characterLocation, backwardDirection))
+        {
+            escapeDirection = backwardDirection;
+            speedMultiplier = 0.6f;
+        }
+        else
+        {
+            speedMultiplier = 0.0f;
+        }
+    }
+
+    return escapeDirection;
 
 }
 
@@ -115,8 +182,6 @@ void ASDTAIController::Tick(float deltaTime)
     {
         return;
     }
-
-    UWorld* world= GetWorld();
 
     if (avoidanceDirection.IsNearlyZero())
     {
@@ -151,67 +216,14 @@ void ASDTAIController::Tick(float deltaTime)
 
     if (mustAvoid)
     {
-        FVector obstacleNormal = FVector::ZeroVector;
-
-        tryGetObstacleNormal(hasDeathFloorAhead, obstacleNormal, desiredDirection, speedMultiplier, frontHit);
-
+        FVector obstacleNormal = computeObstacleNormal(hasDeathFloorAhead, desiredDirection, speedMultiplier, frontHit);
 
         if (!obstacleNormal.IsNearlyZero())
         {
-            DrawDebugLine(world,  frontHit.ImpactPoint, frontHit.ImpactPoint + obstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
+            DrawDebugLine(GetWorld(), frontHit.ImpactPoint, frontHit.ImpactPoint + obstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
 
-            FVector tangent = FVector::CrossProduct(obstacleNormal, FVector::UpVector).GetSafeNormal();
-
-            if (FVector::DotProduct(tangent, desiredDirection) < 0.0f)
-            {
-                tangent *= -1.0f;
-            }
-
-            FHitResult firstWallHit;
-            FHitResult secondWallHit;
-            FHitResult firstFloorHit;
-            FHitResult secondFloorHit;
-
-            const bool firstBlocked = sweepDirection(currentActorLocation, tangent, firstWallHit);
-
-            const bool secondBlocked = sweepDirection(currentActorLocation, -tangent, secondWallHit);
-
-            const bool firstDangerous = sweepFloor(currentActorLocation, tangent, firstFloorHit);
-
-            const bool secondDangerous = sweepFloor(currentActorLocation, -tangent, secondFloorHit);
-
-            const float firstClearance = firstBlocked ? firstWallHit.Distance : DetectionDistance;
-
-            const float secondClearance = secondBlocked ? secondWallHit.Distance : DetectionDistance;
-
-            const bool firstUsable = !firstDangerous && firstClearance >= 40.0f;
-
-            const bool secondUsable = !secondDangerous && secondClearance >= 40.0f;
-
-            if (firstUsable || secondUsable)
-            {
-                if (secondUsable && (!firstUsable || secondClearance > firstClearance + 10.0f))
-                {
-                    tangent *= -1.0f;
-                }
-
-                desiredDirection = tangent;
-                speedMultiplier = 0.6f;
-            }
-            else
-            {
-                const FVector backwardDirection = -desiredDirection;
-
-                if (isDirectionClear(currentActorLocation, backwardDirection) )
-                {
-                    desiredDirection = backwardDirection;
-                    speedMultiplier = 0.6f;
-                }
-                else
-                {
-                    speedMultiplier = 0.0f;
-                }
-            }
+            FVector tangent = computeTangent(obstacleNormal, desiredDirection);
+            desiredDirection = resolveEscapeDirection(currentActorLocation, desiredDirection, tangent, speedMultiplier);
         }
     }
 
@@ -236,11 +248,11 @@ void ASDTAIController::Tick(float deltaTime)
 
     const FVector visibleEnd = currentActorLocation + currentSweepDirection * DetectionDistance;
 
-    DrawDebugLine(world, currentActorLocation, visibleEnd, visibleWallDetected ? FColor::Red : FColor::Green, false, -1.0f, 0, 3.0f);
+    DrawDebugLine(GetWorld(), currentActorLocation, visibleEnd, visibleWallDetected ? FColor::Red : FColor::Green, false, -1.0f, 0, 3.0f);
 
-    DrawDebugLine(world, visibleEnd, visibleEnd - FVector(0.0f, 0.0f, 200.0f), visibleFloorDetected? FColor::Red : FColor::Green, false, -1.0f, 0, 2.0f);
+    DrawDebugLine(GetWorld(), visibleEnd, visibleEnd - FVector(0.0f, 0.0f, 200.0f), visibleFloorDetected ? FColor::Red : FColor::Green, false, -1.0f, 0, 2.0f);
 
-    DrawDebugDirectionalArrow(world, currentActorLocation, currentActorLocation + currentSweepDirection * 100.0f, 20.0f, FColor::Cyan, false, -1.0f, 0, 3.0f);
+    DrawDebugDirectionalArrow(GetWorld(), currentActorLocation, currentActorLocation + currentSweepDirection * 100.0f, 20.0f, FColor::Cyan, false, -1.0f, 0, 3.0f);
 
     character->updateMovement(desiredDirection * speedMultiplier, deltaTime);
 }

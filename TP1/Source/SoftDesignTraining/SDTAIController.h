@@ -47,5 +47,9 @@ protected:
     bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
 
     FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
-    void tryGetObstacleNormal(const bool HasDeathFloor, FVector& obstacleNormal, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
+    FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
+    FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
+    FVector resolveEscapeRoute(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+
+
 };
