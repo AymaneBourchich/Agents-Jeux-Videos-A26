@@ -7,15 +7,46 @@
 #include "SDTUtils.h"
 #include "SDTCollectible.h"
 
-bool SweepDirection(UWorld* world, ASoftDesignTrainingCharacter* character, const FVector& direction, FHitResult& hit)
+//bool SweepDirection(UWorld* world, ASoftDesignTrainingCharacter* character, const FVector& direction, FHitResult& hit)
+//{
+//    FVector sourcePoint = character->GetActorLocation();
+//    const float detectionDistance = 150.0f;
+//    const FCollisionShape sphere = FCollisionShape::MakeSphere(character->GetCapsuleComponent()->GetScaledCapsuleRadius());
+//    FCollisionQueryParams params(FName(TEXT("AvoidanceTrace")), false);
+//
+//    params.AddIgnoredActor(character);
+//    return world->SweepSingleByChannel(hit, sourcePoint, sourcePoint + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, sphere, params);
+//}
+
+
+
+void ASDTAIController::BeginPlay()
 {
-    FVector sourcePoint = character->GetActorLocation();
+    Super::BeginPlay();
+
+    // 1. Setup object channel queries once
+    DeathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
+    PickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
+
+    // 2. Setup trace parameters and ignore self once
+    AvoidanceQueryParams = FCollisionQueryParams(FName(TEXT("AvoidanceTrace")), false);
+    if (AActor* character = GetCharacter()) AvoidanceQueryParams.AddIgnoredActor(character);
+
+    // 3. Cache character capsule radius & collision shapes
+    if (ASoftDesignTrainingCharacter* character = Cast<ASoftDesignTrainingCharacter>(GetCharacter()))
+    {
+        CachedCapsuleRadius = character->GetCapsuleComponent()->GetScaledCapsuleRadius();
+        WallSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius);
+        PickupSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius * PickupRadiusMultiplier);
+    }
+}
+
+bool ASDTAIController::sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+{
     const float detectionDistance = 150.0f;
-    const FCollisionShape sphere = FCollisionShape::MakeSphere(character->GetCapsuleComponent()->GetScaledCapsuleRadius());
     FCollisionQueryParams params(FName(TEXT("AvoidanceTrace")), false);
 
-    params.AddIgnoredActor(character);
-    return world->SweepSingleByChannel(hit, sourcePoint, sourcePoint + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, sphere, params);
+    return world->SweepSingleByChannel(hit, characterLocation, characterLocation + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, WallSweepSphere, AvoidanceQueryParams);
 }
 
 
@@ -124,7 +155,7 @@ void ASDTAIController::Tick(float deltaTime)
             FHitResult floorHit;
 
             const bool wallBlocked =
-                SweepDirection(world, character, direction, wallHit);
+                sweepDirection(world, sourcePoint, direction, wallHit);
 
             const bool floorDangerous =
                 sweepFloor(direction, floorHit);
@@ -136,7 +167,7 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult floorHit;
     FHitResult pickupHit;
 
-    const bool hasHit = SweepDirection(world, character, desiredDirection, frontHit);
+    const bool hasHit = sweepDirection(world, sourcePoint, desiredDirection, frontHit);
 
     const bool hasDeathFloorAhead = sweepFloor(desiredDirection, floorHit);
 
@@ -194,9 +225,9 @@ void ASDTAIController::Tick(float deltaTime)
             FHitResult firstFloorHit;
             FHitResult secondFloorHit;
 
-            const bool firstBlocked = SweepDirection(world, character, tangent, firstWallHit);
+            const bool firstBlocked = sweepDirection(world, sourcePoint, tangent, firstWallHit);
 
-            const bool secondBlocked = SweepDirection(world, character, -tangent, secondWallHit);
+            const bool secondBlocked = sweepDirection(world, sourcePoint, -tangent, secondWallHit);
 
             const bool firstDangerous = sweepFloor(tangent, firstFloorHit);
 
@@ -252,7 +283,7 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult visibleWallHit;
     FHitResult visibleFloorHit;
 
-    const bool visibleWallDetected = SweepDirection(world, character, currentSweepDirection, visibleWallHit);
+    const bool visibleWallDetected = sweepDirection(world, sourcePoint, currentSweepDirection, visibleWallHit);
 
     const bool visibleFloorDetected =sweepFloor(currentSweepDirection, visibleFloorHit);
 

@@ -24,4 +24,22 @@ private:
 
     float sweepTurnSpeed = 90.0f;
     float pickupDetectionDistance = 300.0f;
+
+protected:
+    virtual void BeginPlay() override;
+
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float DetectionDistance = 150.0f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 1.5f;
+
+    // Persistent collision settings initialized once
+    FCollisionObjectQueryParams DeathObjectTypes;
+    FCollisionObjectQueryParams PickupObjectTypes;
+    FCollisionQueryParams AvoidanceQueryParams;
+
+    // Cached radius and shapes
+    float CachedCapsuleRadius = 42.0f;
+    FCollisionShape WallSweepSphere;
+    FCollisionShape PickupSweepSphere;
+
+    bool sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
 };
