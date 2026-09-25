@@ -69,6 +69,38 @@ bool ASDTAIController::isDirectionClear(UWorld* world, FVector characterLocation
 
 }
 
+void ASDTAIController::resolvePickupDecision(bool hasPickupAhead, FVector characterLocation, FHitResult pickupHit, FVector& pickupDirection, bool& canPursuePickup)
+{
+    if (hasPickupAhead)
+    {
+        ASDTCollectible* pickup = Cast<ASDTCollectible>(pickupHit.GetActor());
+
+        if (pickup && !pickup->IsOnCooldown())
+        {
+            pickupDirection = (pickup->GetActorLocation() - characterLocation).GetSafeNormal2D();
+            canPursuePickup = !pickupDirection.IsNearlyZero();
+        }
+    }
+
+}
+
+void ASDTAIController::tryGetObstacleNormal(const bool hasDeathFloorAhead, FVector& obstacleNormal, const FVector desiredDirection, float& speedMultiplier, FHitResult frontHit)
+{
+    if (hasDeathFloorAhead)
+    {
+        obstacleNormal = -desiredDirection.GetSafeNormal2D();
+    }
+    else if (frontHit.bStartPenetrating || FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
+    {
+        speedMultiplier = 0.0f;
+    }
+    else
+    {
+        obstacleNormal = frontHit.ImpactNormal.GetSafeNormal2D();
+    }
+
+}
+
 
 
 void ASDTAIController::Tick(float deltaTime)
@@ -98,18 +130,6 @@ void ASDTAIController::Tick(float deltaTime)
 
     const FVector currentActorLocation = character->GetActorLocation();
 
-   /* auto directionIsClear = [&](const FVector& direction)
-        {
-            FHitResult wallHit;
-            FHitResult floorHit;
-
-            const bool wallBlocked = sweepDirection(world, currentActorLocation, direction, wallHit);
-
-            const bool floorDangerous = sweepFloor(world, currentActorLocation, direction, floorHit);
-
-            return !wallBlocked && !floorDangerous;
-        };*/
-
     FHitResult frontHit;
     FHitResult floorHit;
     FHitResult pickupHit;
@@ -121,18 +141,9 @@ void ASDTAIController::Tick(float deltaTime)
     float speedMultiplier = 1.0f;
 
     FVector pickupDirection = FVector::ZeroVector;
-    bool canPursuePickup = false;
+    bool canPursuePickup = false; //should be made an attribute ?
 
-    if (hasPickupAhead)
-    {
-        ASDTCollectible* pickup = Cast<ASDTCollectible>(pickupHit.GetActor());
-
-        if (pickup && !pickup->IsOnCooldown())
-        {
-            pickupDirection = (pickup->GetActorLocation() - currentActorLocation).GetSafeNormal2D();
-            canPursuePickup = !pickupDirection.IsNearlyZero();
-        }
-    }
+    resolvePickupDecision(hasPickupAhead, currentActorLocation, pickupHit, pickupDirection, canPursuePickup);
 
     // Death floor avoidance is the number 1 priority currently
     const bool mustAvoid = hasDeathFloorAhead || hasHit;
@@ -141,18 +152,8 @@ void ASDTAIController::Tick(float deltaTime)
     {
         FVector obstacleNormal = FVector::ZeroVector;
 
-        if (hasDeathFloorAhead)
-        {
-            obstacleNormal =- desiredDirection.GetSafeNormal2D();
-        }
-        else if (frontHit.bStartPenetrating || FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
-        {
-            speedMultiplier = 0.0f;
-        }
-        else
-        {
-            obstacleNormal = frontHit.ImpactNormal.GetSafeNormal2D();
-        }
+        tryGetObstacleNormal(hasDeathFloorAhead, obstacleNormal, desiredDirection, speedMultiplier, frontHit);
+
 
         if (!obstacleNormal.IsNearlyZero())
         {
@@ -230,7 +231,7 @@ void ASDTAIController::Tick(float deltaTime)
 
     const bool visibleWallDetected = sweepDirection(world, currentActorLocation, currentSweepDirection, visibleWallHit);
 
-    const bool visibleFloorDetected =sweepFloor(world, currentActorLocation, currentSweepDirection, visibleFloorHit);
+    const bool visibleFloorDetected = sweepFloor(world, currentActorLocation, currentSweepDirection, visibleFloorHit);
 
     const FVector visibleEnd = currentActorLocation + currentSweepDirection * DetectionDistance;
 
