@@ -29,27 +29,33 @@ protected:
     virtual void BeginPlay() override;
 
     UPROPERTY(EditAnywhere, Category = "AI Steering") float DetectionDistance = 150.0f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PlayerDetectionDistance = 450.0f;
     UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 1.5f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PlayerDetectionRadiusMultiplier = 2.0f;
 
-    // Persistent collision settings initialized once
+    
     FCollisionObjectQueryParams DeathObjectTypes;
     FCollisionObjectQueryParams PickupObjectTypes;
     FCollisionQueryParams AvoidanceQueryParams;
+    FCollisionObjectQueryParams PlayerObjectTypes;
 
-    // Cached radius and shapes
+    
     float CachedCapsuleRadius = 42.0f;
     FCollisionShape WallSweepSphere;
     FCollisionShape PickupSweepSphere;
+    FCollisionShape PlayerDetectionSphere;
 
     bool sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool sweepPlayer(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+
     bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
 
     FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
     FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
     FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
-    FVector resolveEscapeRoute(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+    FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
 
 
 };

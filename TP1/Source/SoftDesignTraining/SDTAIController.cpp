@@ -15,6 +15,7 @@ void ASDTAIController::BeginPlay()
     // 1. Setup object channel queries once
     DeathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
     PickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
+    PlayerObjectTypes.AddObjectTypesToQuery(ECC_Pawn);
 
     // 2. Setup trace parameters and ignore self once
     AvoidanceQueryParams = FCollisionQueryParams(FName(TEXT("AvoidanceTrace")), false);
@@ -26,6 +27,7 @@ void ASDTAIController::BeginPlay()
         CachedCapsuleRadius = character->GetCapsuleComponent()->GetScaledCapsuleRadius();
         WallSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius);
         PickupSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius * PickupRadiusMultiplier);
+        PlayerDetectionSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius * PlayerDetectionRadiusMultiplier);
     }
 }
 
@@ -55,6 +57,22 @@ bool ASDTAIController::sweepPickup(const FVector& characterLocation, const FVect
     }
 
     return foundPickup;
+}
+
+bool ASDTAIController::sweepPlayer(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
+{
+    const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * PlayerDetectionDistance;
+
+    const bool foundPlayer = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PlayerObjectTypes, PlayerDetectionSphere, AvoidanceQueryParams);
+
+    if (foundPlayer)
+    {
+        // Debug visualization showing target locked on the player
+        DrawDebugSphere(GetWorld(), hit.ImpactPoint, PlayerDetectionSphere.GetSphereRadius(), 24, FColor::Red, false, -1.0f);
+        DrawDebugLine(GetWorld(), characterLocation, hit.ImpactPoint, FColor::Red, false, -1.0f, 0, 3.0f);
+    }
+
+    return foundPlayer;
 }
 
 bool ASDTAIController::isDirectionClear(const FVector& characterLocation, const FVector& direction) const
@@ -200,10 +218,12 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult frontHit;
     FHitResult floorHit;
     FHitResult pickupHit;
+    FHitResult playerHit;
 
     const bool hasHit = sweepDirection(currentActorLocation, desiredDirection, frontHit);
     const bool hasDeathFloorAhead = sweepFloor(currentActorLocation, desiredDirection, floorHit);
     const bool hasPickupAhead = sweepPickup(currentActorLocation, desiredDirection, pickupHit);
+    const bool hasSeenPlayer = sweepPlayer(currentActorLocation, desiredDirection, playerHit);
 
     float speedMultiplier = 1.0f;
 
@@ -224,6 +244,21 @@ void ASDTAIController::Tick(float deltaTime)
 
             FVector tangent = computeTangent(obstacleNormal, desiredDirection);
             desiredDirection = resolveEscapeDirection(currentActorLocation, desiredDirection, tangent, speedMultiplier);
+        }
+    }
+
+    else if (hasSeenPlayer) 
+    {
+        const FVector playerDirection = (playerHit.ImpactPoint - currentActorLocation).GetSafeNormal2D();
+
+        if (!playerDirection.IsNearlyZero())
+        {
+            // 2. Set steering toward player at full chase speed
+            desiredDirection = playerDirection;
+            speedMultiplier = 1.0f;
+
+            // 3. Optional visual debugging for pursuit state
+            DrawDebugDirectionalArrow(GetWorld(), currentActorLocation, currentActorLocation + desiredDirection * 150.0f, 30.0f, FColor::Red, false, -1.0f, 0, 4.0f);
         }
     }
 
