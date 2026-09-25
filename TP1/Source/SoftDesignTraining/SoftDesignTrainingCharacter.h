@@ -35,7 +35,7 @@ protected:
     FVector m_currentPosition = m_StartingPosition;
     FVector m_currentVelocity = FVector::ZeroVector;
 
-    float m_maxSpeed = 200.0f;
+    float m_maxSpeed = 400.0f;
     float m_acceleration = 800.0f;
     float m_rotationSpeed = 180.0f;
     bool isMoving = false;

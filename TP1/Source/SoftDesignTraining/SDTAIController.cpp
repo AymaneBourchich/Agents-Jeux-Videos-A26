@@ -7,18 +7,6 @@
 #include "SDTUtils.h"
 #include "SDTCollectible.h"
 
-//bool SweepDirection(UWorld* world, ASoftDesignTrainingCharacter* character, const FVector& direction, FHitResult& hit)
-//{
-//    FVector sourcePoint = character->GetActorLocation();
-//    const float detectionDistance = 150.0f;
-//    const FCollisionShape sphere = FCollisionShape::MakeSphere(character->GetCapsuleComponent()->GetScaledCapsuleRadius());
-//    FCollisionQueryParams params(FName(TEXT("AvoidanceTrace")), false);
-//
-//    params.AddIgnoredActor(character);
-//    return world->SweepSingleByChannel(hit, sourcePoint, sourcePoint + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, sphere, params);
-//}
-
-
 
 void ASDTAIController::BeginPlay()
 {
@@ -43,11 +31,18 @@ void ASDTAIController::BeginPlay()
 
 bool ASDTAIController::sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
 {
-    const float detectionDistance = 150.0f;
-    FCollisionQueryParams params(FName(TEXT("AvoidanceTrace")), false);
-
-    return world->SweepSingleByChannel(hit, characterLocation, characterLocation + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, WallSweepSphere, AvoidanceQueryParams);
+    return world->SweepSingleByChannel(hit, characterLocation, characterLocation + direction.GetSafeNormal2D() * DetectionDistance, FQuat::Identity, ECC_WorldStatic, WallSweepSphere, AvoidanceQueryParams);
 }
+
+bool ASDTAIController::sweepFloor(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+{
+    const FVector floorStart = characterLocation + direction.GetSafeNormal2D() * DetectionDistance;
+
+    const FVector floorEnd = floorStart - FVector(0.0f, 0.0f, 200.0f);
+
+    return world->SweepSingleByObjectType(hit, floorStart, floorEnd, FQuat::Identity, DeathObjectTypes, WallSweepSphere, AvoidanceQueryParams);
+}
+
 
 
 void ASDTAIController::Tick(float deltaTime)
@@ -75,71 +70,28 @@ void ASDTAIController::Tick(float deltaTime)
 
     FVector desiredDirection = avoidanceDirection;
 
-    const FVector sourcePoint = character->GetActorLocation();
-    const float detectionDistance = 150.0f;
-    const float radius = character->GetCapsuleComponent()->GetScaledCapsuleRadius();
+    const FVector currentActorLocation = character->GetActorLocation();
 
-    FCollisionQueryParams params(FName(TEXT("AvoidanceTrace")), false);
-
-    params.AddIgnoredActor(character);
-
-    const FCollisionShape sphere = FCollisionShape::MakeSphere(radius);
-
-    const FCollisionShape pickupSphere = FCollisionShape::MakeSphere(radius * 1.5f);
-
-    FCollisionObjectQueryParams deathObjectTypes;
-    deathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
-
-    FCollisionObjectQueryParams pickupObjectTypes;
-    pickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
-
-    /*auto sweepDirection = [&](const FVector& direction, FHitResult& hit)
-        {
-            return world->SweepSingleByChannel(hit, sourcePoint, sourcePoint + direction.GetSafeNormal2D() * detectionDistance, FQuat::Identity, ECC_WorldStatic, sphere, params);
-        };*/
-
-    auto sweepFloor = [&](const FVector& direction, FHitResult& hit)
-        {
-            const FVector floorStart =
-                sourcePoint
-                + direction.GetSafeNormal2D() * detectionDistance;
-
-            const FVector floorEnd =
-                floorStart - FVector(0.0f, 0.0f, 200.0f);
-
-            return world->SweepSingleByObjectType(
-                hit,
-                floorStart,
-                floorEnd,
-                FQuat::Identity,
-                deathObjectTypes,
-                sphere,
-                params);
-        };
 
     // Used a wider frontal sphere for pickup detection, might switch to sphere around agent itself
     auto sweepPickup = [&](const FVector& direction, FHitResult& hit)
         {
-            const FVector endPoint =
-                sourcePoint
-                + direction.GetSafeNormal2D() * pickupDetectionDistance;
+            const FVector endPoint = currentActorLocation + direction.GetSafeNormal2D() * pickupDetectionDistance;
 
             const bool foundPickup = world->SweepSingleByObjectType(
                 hit,
-                sourcePoint,
+                currentActorLocation,
                 endPoint,
                 FQuat::Identity,
-                pickupObjectTypes,
-                pickupSphere,
-                params);
+                DeathObjectTypes,
+                PickupSweepSphere,
+                AvoidanceQueryParams);
 
             if (foundPickup)
             {
                 // Magenta sphere to visualize collision point when pickup is found, kinda clunky tho
-                DrawDebugSphere(
-                    world,
-                    hit.Location,
-                    pickupSphere.GetSphereRadius(),
+                DrawDebugSphere(world, hit.Location,
+                    PickupSweepSphere.GetSphereRadius(),
                     24,
                     FColor::Magenta,
                     false,
@@ -155,10 +107,10 @@ void ASDTAIController::Tick(float deltaTime)
             FHitResult floorHit;
 
             const bool wallBlocked =
-                sweepDirection(world, sourcePoint, direction, wallHit);
+                sweepDirection(world, currentActorLocation, direction, wallHit);
 
             const bool floorDangerous =
-                sweepFloor(direction, floorHit);
+                sweepFloor(world, currentActorLocation, direction, floorHit);
 
             return !wallBlocked && !floorDangerous;
         };
@@ -167,9 +119,9 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult floorHit;
     FHitResult pickupHit;
 
-    const bool hasHit = sweepDirection(world, sourcePoint, desiredDirection, frontHit);
+    const bool hasHit = sweepDirection(world, currentActorLocation, desiredDirection, frontHit);
 
-    const bool hasDeathFloorAhead = sweepFloor(desiredDirection, floorHit);
+    const bool hasDeathFloorAhead = sweepFloor(world, currentActorLocation, desiredDirection, floorHit);
 
     const bool hasPickupAhead = sweepPickup(desiredDirection, pickupHit);
 
@@ -184,7 +136,7 @@ void ASDTAIController::Tick(float deltaTime)
 
         if (pickup && !pickup->IsOnCooldown())
         {
-            pickupDirection = (pickup->GetActorLocation() - sourcePoint).GetSafeNormal2D();
+            pickupDirection = (pickup->GetActorLocation() - currentActorLocation).GetSafeNormal2D();
             canPursuePickup = !pickupDirection.IsNearlyZero();
         }
     }
@@ -225,17 +177,17 @@ void ASDTAIController::Tick(float deltaTime)
             FHitResult firstFloorHit;
             FHitResult secondFloorHit;
 
-            const bool firstBlocked = sweepDirection(world, sourcePoint, tangent, firstWallHit);
+            const bool firstBlocked = sweepDirection(world, currentActorLocation, tangent, firstWallHit);
 
-            const bool secondBlocked = sweepDirection(world, sourcePoint, -tangent, secondWallHit);
+            const bool secondBlocked = sweepDirection(world, currentActorLocation, -tangent, secondWallHit);
 
-            const bool firstDangerous = sweepFloor(tangent, firstFloorHit);
+            const bool firstDangerous = sweepFloor(world, currentActorLocation, tangent, firstFloorHit);
 
-            const bool secondDangerous = sweepFloor(-tangent, secondFloorHit);
+            const bool secondDangerous = sweepFloor(world, currentActorLocation, -tangent, secondFloorHit);
 
-            const float firstClearance = firstBlocked ? firstWallHit.Distance : detectionDistance;
+            const float firstClearance = firstBlocked ? firstWallHit.Distance : DetectionDistance;
 
-            const float secondClearance = secondBlocked ? secondWallHit.Distance : detectionDistance;
+            const float secondClearance = secondBlocked ? secondWallHit.Distance : DetectionDistance;
 
             const bool firstUsable = !firstDangerous && firstClearance >= 40.0f;
 
@@ -283,17 +235,17 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult visibleWallHit;
     FHitResult visibleFloorHit;
 
-    const bool visibleWallDetected = sweepDirection(world, sourcePoint, currentSweepDirection, visibleWallHit);
+    const bool visibleWallDetected = sweepDirection(world, currentActorLocation, currentSweepDirection, visibleWallHit);
 
-    const bool visibleFloorDetected =sweepFloor(currentSweepDirection, visibleFloorHit);
+    const bool visibleFloorDetected =sweepFloor(world, currentActorLocation, currentSweepDirection, visibleFloorHit);
 
-    const FVector visibleEnd = sourcePoint + currentSweepDirection * detectionDistance;
+    const FVector visibleEnd = currentActorLocation + currentSweepDirection * DetectionDistance;
 
-    DrawDebugLine(world, sourcePoint, visibleEnd, visibleWallDetected ? FColor::Red : FColor::Green, false, -1.0f, 0, 3.0f);
+    DrawDebugLine(world, currentActorLocation, visibleEnd, visibleWallDetected ? FColor::Red : FColor::Green, false, -1.0f, 0, 3.0f);
 
     DrawDebugLine(world, visibleEnd, visibleEnd - FVector(0.0f, 0.0f, 200.0f), visibleFloorDetected? FColor::Red : FColor::Green, false, -1.0f, 0, 2.0f);
 
-    DrawDebugDirectionalArrow(world, sourcePoint, sourcePoint + currentSweepDirection * 100.0f, 20.0f, FColor::Cyan, false, -1.0f, 0, 3.0f);
+    DrawDebugDirectionalArrow(world, currentActorLocation, currentActorLocation + currentSweepDirection * 100.0f, 20.0f, FColor::Cyan, false, -1.0f, 0, 3.0f);
 
     character->updateMovement(desiredDirection * speedMultiplier, deltaTime);
 }
