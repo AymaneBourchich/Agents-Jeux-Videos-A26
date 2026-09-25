@@ -41,11 +41,11 @@ protected:
     FCollisionShape WallSweepSphere;
     FCollisionShape PickupSweepSphere;
 
-    bool sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool sweepFloor(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool sweepPickup(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool isDirectionClear(UWorld* world, FVector characterLocation, const FVector& direction) const;
+    bool sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
 
-    void resolvePickupDecision(bool hasPickupAhead, FVector characterLocation,  FHitResult pickupHit, FVector& pickupDirection, bool& canPursuePickup);
-    void tryGetObstacleNormal(const bool HasDeathFloor, FVector& obstacleNormal, const FVector desiredDirection, float& speedMultiplier, FHitResult frontHit);
+    FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
+    void tryGetObstacleNormal(const bool HasDeathFloor, FVector& obstacleNormal, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
 };

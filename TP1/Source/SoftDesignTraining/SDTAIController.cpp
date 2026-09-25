@@ -29,47 +29,47 @@ void ASDTAIController::BeginPlay()
     }
 }
 
-bool ASDTAIController::sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+bool ASDTAIController::sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
 {
-    return world->SweepSingleByChannel(hit, characterLocation, characterLocation + direction.GetSafeNormal2D() * DetectionDistance, FQuat::Identity, ECC_WorldStatic, WallSweepSphere, AvoidanceQueryParams);
+    return GetWorld()->SweepSingleByChannel(hit, characterLocation, characterLocation + direction.GetSafeNormal2D() * DetectionDistance, FQuat::Identity, ECC_WorldStatic, WallSweepSphere, AvoidanceQueryParams);
 }
 
-bool ASDTAIController::sweepFloor(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+bool ASDTAIController::sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
 {
     const FVector floorStart = characterLocation + direction.GetSafeNormal2D() * DetectionDistance;
 
     const FVector floorEnd = floorStart - FVector(0.0f, 0.0f, 200.0f);
 
-    return world->SweepSingleByObjectType(hit, floorStart, floorEnd, FQuat::Identity, DeathObjectTypes, WallSweepSphere, AvoidanceQueryParams);
+    return GetWorld()->SweepSingleByObjectType(hit, floorStart, floorEnd, FQuat::Identity, DeathObjectTypes, WallSweepSphere, AvoidanceQueryParams);
 }
 
-bool ASDTAIController::sweepPickup(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+bool ASDTAIController::sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
 {
     const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * pickupDetectionDistance;
 
-    const bool foundPickup = world->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PickupObjectTypes, PickupSweepSphere, AvoidanceQueryParams);
+    const bool foundPickup = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PickupObjectTypes, PickupSweepSphere, AvoidanceQueryParams);
 
     if (foundPickup)
     {
-        DrawDebugSphere(world, hit.Location, PickupSweepSphere.GetSphereRadius(), 24, FColor::Magenta, false, -1.0f);
+        DrawDebugSphere(GetWorld(), hit.Location, PickupSweepSphere.GetSphereRadius(), 24, FColor::Magenta, false, -1.0f);
     }
 
     return foundPickup;
 }
 
-bool ASDTAIController::isDirectionClear(UWorld* world, FVector characterLocation, const FVector& direction) const
+bool ASDTAIController::isDirectionClear(const FVector& characterLocation, const FVector& direction) const
 {
     FHitResult wallHit;
     FHitResult floorHit;
 
-    const bool wallBlocked = sweepDirection(world, characterLocation, direction, wallHit);
-    const bool floorDangerous = sweepFloor(world, characterLocation, direction, floorHit);
+    const bool wallBlocked = sweepDirection(characterLocation, direction, wallHit);
+    const bool floorDangerous = sweepFloor(characterLocation, direction, floorHit);
 
     return !wallBlocked && !floorDangerous;
 
 }
 
-void ASDTAIController::resolvePickupDecision(bool hasPickupAhead, FVector characterLocation, FHitResult pickupHit, FVector& pickupDirection, bool& canPursuePickup)
+FVector ASDTAIController::resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead,  FHitResult& pickupHit, bool& canPursuePickup)
 {
     if (hasPickupAhead)
     {
@@ -77,14 +77,16 @@ void ASDTAIController::resolvePickupDecision(bool hasPickupAhead, FVector charac
 
         if (pickup && !pickup->IsOnCooldown())
         {
-            pickupDirection = (pickup->GetActorLocation() - characterLocation).GetSafeNormal2D();
+            FVector pickupDirection = (pickup->GetActorLocation() - characterLocation).GetSafeNormal2D();
             canPursuePickup = !pickupDirection.IsNearlyZero();
+            return pickupDirection;
         }
     }
+    return FVector::ZeroVector;
 
 }
 
-void ASDTAIController::tryGetObstacleNormal(const bool hasDeathFloorAhead, FVector& obstacleNormal, const FVector desiredDirection, float& speedMultiplier, FHitResult frontHit)
+void ASDTAIController::tryGetObstacleNormal(const bool hasDeathFloorAhead, FVector& obstacleNormal, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit)
 {
     if (hasDeathFloorAhead)
     {
@@ -134,16 +136,15 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult floorHit;
     FHitResult pickupHit;
 
-    const bool hasHit = sweepDirection(world, currentActorLocation, desiredDirection, frontHit);
-    const bool hasDeathFloorAhead = sweepFloor(world, currentActorLocation, desiredDirection, floorHit);
-    const bool hasPickupAhead = sweepPickup(world, currentActorLocation, desiredDirection, pickupHit);
+    const bool hasHit = sweepDirection(currentActorLocation, desiredDirection, frontHit);
+    const bool hasDeathFloorAhead = sweepFloor(currentActorLocation, desiredDirection, floorHit);
+    const bool hasPickupAhead = sweepPickup(currentActorLocation, desiredDirection, pickupHit);
 
     float speedMultiplier = 1.0f;
 
-    FVector pickupDirection = FVector::ZeroVector;
     bool canPursuePickup = false; //should be made an attribute ?
 
-    resolvePickupDecision(hasPickupAhead, currentActorLocation, pickupHit, pickupDirection, canPursuePickup);
+    FVector pickupDirection = resolvePickupDecision(currentActorLocation, hasPickupAhead,  pickupHit, canPursuePickup);
 
     // Death floor avoidance is the number 1 priority currently
     const bool mustAvoid = hasDeathFloorAhead || hasHit;
@@ -171,13 +172,13 @@ void ASDTAIController::Tick(float deltaTime)
             FHitResult firstFloorHit;
             FHitResult secondFloorHit;
 
-            const bool firstBlocked = sweepDirection(world, currentActorLocation, tangent, firstWallHit);
+            const bool firstBlocked = sweepDirection(currentActorLocation, tangent, firstWallHit);
 
-            const bool secondBlocked = sweepDirection(world, currentActorLocation, -tangent, secondWallHit);
+            const bool secondBlocked = sweepDirection(currentActorLocation, -tangent, secondWallHit);
 
-            const bool firstDangerous = sweepFloor(world, currentActorLocation, tangent, firstFloorHit);
+            const bool firstDangerous = sweepFloor(currentActorLocation, tangent, firstFloorHit);
 
-            const bool secondDangerous = sweepFloor(world, currentActorLocation, -tangent, secondFloorHit);
+            const bool secondDangerous = sweepFloor(currentActorLocation, -tangent, secondFloorHit);
 
             const float firstClearance = firstBlocked ? firstWallHit.Distance : DetectionDistance;
 
@@ -201,7 +202,7 @@ void ASDTAIController::Tick(float deltaTime)
             {
                 const FVector backwardDirection = -desiredDirection;
 
-                if (isDirectionClear(world, currentActorLocation, backwardDirection) )
+                if (isDirectionClear(currentActorLocation, backwardDirection) )
                 {
                     desiredDirection = backwardDirection;
                     speedMultiplier = 0.6f;
@@ -229,9 +230,9 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult visibleWallHit;
     FHitResult visibleFloorHit;
 
-    const bool visibleWallDetected = sweepDirection(world, currentActorLocation, currentSweepDirection, visibleWallHit);
+    const bool visibleWallDetected = sweepDirection(currentActorLocation, currentSweepDirection, visibleWallHit);
 
-    const bool visibleFloorDetected = sweepFloor(world, currentActorLocation, currentSweepDirection, visibleFloorHit);
+    const bool visibleFloorDetected = sweepFloor(currentActorLocation, currentSweepDirection, visibleFloorHit);
 
     const FVector visibleEnd = currentActorLocation + currentSweepDirection * DetectionDistance;
 
