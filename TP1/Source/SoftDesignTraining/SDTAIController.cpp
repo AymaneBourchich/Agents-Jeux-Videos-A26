@@ -43,6 +43,32 @@ bool ASDTAIController::sweepFloor(UWorld* world, FVector characterLocation, cons
     return world->SweepSingleByObjectType(hit, floorStart, floorEnd, FQuat::Identity, DeathObjectTypes, WallSweepSphere, AvoidanceQueryParams);
 }
 
+bool ASDTAIController::sweepPickup(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const
+{
+    const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * pickupDetectionDistance;
+
+    const bool foundPickup = world->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PickupObjectTypes, PickupSweepSphere, AvoidanceQueryParams);
+
+    if (foundPickup)
+    {
+        DrawDebugSphere(world, hit.Location, PickupSweepSphere.GetSphereRadius(), 24, FColor::Magenta, false, -1.0f);
+    }
+
+    return foundPickup;
+}
+
+bool ASDTAIController::isDirectionClear(UWorld* world, FVector characterLocation, const FVector& direction) const
+{
+    FHitResult wallHit;
+    FHitResult floorHit;
+
+    const bool wallBlocked = sweepDirection(world, characterLocation, direction, wallHit);
+    const bool floorDangerous = sweepFloor(world, characterLocation, direction, floorHit);
+
+    return !wallBlocked && !floorDangerous;
+
+}
+
 
 
 void ASDTAIController::Tick(float deltaTime)
@@ -72,58 +98,25 @@ void ASDTAIController::Tick(float deltaTime)
 
     const FVector currentActorLocation = character->GetActorLocation();
 
-
-    // Used a wider frontal sphere for pickup detection, might switch to sphere around agent itself
-    auto sweepPickup = [&](const FVector& direction, FHitResult& hit)
-        {
-            const FVector endPoint = currentActorLocation + direction.GetSafeNormal2D() * pickupDetectionDistance;
-
-            const bool foundPickup = world->SweepSingleByObjectType(
-                hit,
-                currentActorLocation,
-                endPoint,
-                FQuat::Identity,
-                DeathObjectTypes,
-                PickupSweepSphere,
-                AvoidanceQueryParams);
-
-            if (foundPickup)
-            {
-                // Magenta sphere to visualize collision point when pickup is found, kinda clunky tho
-                DrawDebugSphere(world, hit.Location,
-                    PickupSweepSphere.GetSphereRadius(),
-                    24,
-                    FColor::Magenta,
-                    false,
-                    -1.0f);
-            }
-
-            return foundPickup;
-        };
-
-    auto directionIsClear = [&](const FVector& direction)
+   /* auto directionIsClear = [&](const FVector& direction)
         {
             FHitResult wallHit;
             FHitResult floorHit;
 
-            const bool wallBlocked =
-                sweepDirection(world, currentActorLocation, direction, wallHit);
+            const bool wallBlocked = sweepDirection(world, currentActorLocation, direction, wallHit);
 
-            const bool floorDangerous =
-                sweepFloor(world, currentActorLocation, direction, floorHit);
+            const bool floorDangerous = sweepFloor(world, currentActorLocation, direction, floorHit);
 
             return !wallBlocked && !floorDangerous;
-        };
+        };*/
 
     FHitResult frontHit;
     FHitResult floorHit;
     FHitResult pickupHit;
 
     const bool hasHit = sweepDirection(world, currentActorLocation, desiredDirection, frontHit);
-
     const bool hasDeathFloorAhead = sweepFloor(world, currentActorLocation, desiredDirection, floorHit);
-
-    const bool hasPickupAhead = sweepPickup(desiredDirection, pickupHit);
+    const bool hasPickupAhead = sweepPickup(world, currentActorLocation, desiredDirection, pickupHit);
 
     float speedMultiplier = 1.0f;
 
@@ -207,7 +200,7 @@ void ASDTAIController::Tick(float deltaTime)
             {
                 const FVector backwardDirection = -desiredDirection;
 
-                if (directionIsClear(backwardDirection) )
+                if (isDirectionClear(world, currentActorLocation, backwardDirection) )
                 {
                     desiredDirection = backwardDirection;
                     speedMultiplier = 0.6f;

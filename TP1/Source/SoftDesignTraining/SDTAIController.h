@@ -43,4 +43,6 @@ protected:
 
     bool sweepDirection(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepFloor(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool sweepPickup(UWorld* world, FVector characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool isDirectionClear(UWorld* world, FVector characterLocation, const FVector& direction) const;
 };
