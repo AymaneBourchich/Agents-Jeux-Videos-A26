@@ -49,7 +49,7 @@ protected:
     FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
     FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
     FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
-    FVector resolveEscapeRoute(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+    FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
 
 
 };
