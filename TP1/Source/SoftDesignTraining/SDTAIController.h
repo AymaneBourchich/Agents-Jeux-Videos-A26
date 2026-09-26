@@ -11,6 +11,12 @@
 /**
  * 
  */
+struct FSteeringOutput
+{
+    FVector Direction = FVector::ZeroVector;
+    float SpeedMultiplier = 1.0f;
+};
+
 UCLASS(ClassGroup = AI, config = Game)
 class SOFTDESIGNTRAINING_API ASDTAIController : public AAIController
 {
@@ -18,22 +24,22 @@ class SOFTDESIGNTRAINING_API ASDTAIController : public AAIController
 public:
     virtual void Tick(float deltaTime) override;
 
-private:
-    FVector avoidanceDirection = FVector::ZeroVector;
-    FVector currentSweepDirection = FVector::ZeroVector;
-
-    float sweepTurnSpeed = 90.0f;
-    float pickupDetectionDistance = 150.0f;
-
 protected:
     virtual void BeginPlay() override;
 
     UPROPERTY(EditAnywhere, Category = "AI Steering") float DetectionDistance = 150.0f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupDetectionDistance = 150.0f;
     UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 5.0f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float SweepTurnSpeed = 90.0f;
+
+private:
+    FVector AvoidanceDirection = FVector::ZeroVector;
+    FVector CurrentSweepDirection = FVector::ZeroVector;
 
     // Persistent collision settings initialized once
     FCollisionObjectQueryParams DeathObjectTypes;
     FCollisionObjectQueryParams PickupObjectTypes;
+    FCollisionObjectQueryParams PawnObjectTypes;
     FCollisionQueryParams AvoidanceQueryParams;
 
     // Cached radius and shapes
@@ -41,16 +47,23 @@ protected:
     FCollisionShape WallSweepSphere;
     FCollisionShape DetectionSphere;
 
-    bool sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
-	bool isPlayerDetected(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    //  Sensing helpers
+    bool SweepDirection(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
+    bool SweepFloor(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
+    bool SweepPickup(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
+    bool SweepPlayer(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
+    bool IsDirectionClear(const FVector& Origin, const FVector& Direction) const;
 
-    FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
-    FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
-    FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
-    FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+    // Decision-making pipeline
+    FSteeringOutput DecideSteering(const FVector& Origin, const FVector& CurrentDesiredDir);
+    bool TryAvoidObstacles(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
+    bool TrySeekPickup(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
 
+    // Obstacle avoidance 
+    FVector ComputeObstacleNormal(bool bHasDeathFloor, const FVector& DesiredDir, const FHitResult& FrontHit, float& OutSpeedMultiplier) const;
+    FVector ComputeTangent(const FVector& Normal, const FVector& DesiredDir) const;
+    FVector ResolveEscapeDirection(const FVector& Origin, const FVector& DesiredDir, const FVector& WallTangent, float& OutSpeedMultiplier) const;
 
+    // Debug
+    void DrawSensorDebug(const FVector& Origin, float DeltaTime, const FVector& TargetDir);
 };
