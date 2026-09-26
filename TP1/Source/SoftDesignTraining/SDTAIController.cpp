@@ -67,29 +67,59 @@ bool ASDTAIController::sweepPlayer(const FVector& characterLocation, FHitResult&
 
     DrawDebugSphere(GetWorld(), characterLocation, PlayerDetectionSphere.GetSphereRadius(), 24, FColor::Yellow, false, -1.0f, 0, 1.5f);
 
-    // 1. Use an Array to catch ALL pawns inside the bubble
     TArray<FHitResult> hitResults;
 
-    const bool foundPawns = GetWorld()->SweepMultiByObjectType(hitResults, characterLocation, sweepEnd, FQuat::Identity, PlayerObjectTypes, PlayerDetectionSphere, AvoidanceQueryParams);
+    const bool foundPawns = GetWorld()->SweepMultiByObjectType(
+        hitResults,
+        characterLocation,
+        sweepEnd,
+        FQuat::Identity,
+        PlayerObjectTypes,
+        PlayerDetectionSphere,
+        AvoidanceQueryParams
+    );
 
     if (foundPawns)
     {
-        // 2. Loop through everything we hit
         for (const FHitResult& currentHit : hitResults)
         {
             APawn* hitPawn = Cast<APawn>(currentHit.GetActor());
 
-            // 3. Check if this specific Pawn is controlled by the human player
             if (hitPawn && hitPawn->IsPlayerControlled())
             {
-                hit = currentHit; // Assign the correct hit data to the out-parameter
-                DrawDebugLine(GetWorld(), characterLocation, hitPawn->GetActorLocation(), FColor::Red, false, -1.0f, 0, 3.0f);
-                return true; // We found the real player, exit immediately
+                const FVector eyeOffset(0.0f, 0.0f, 50.0f);
+                const FVector startPos = characterLocation + eyeOffset;
+                const FVector targetPos = hitPawn->GetActorLocation() + eyeOffset;
+
+                // --- CRITICAL FIX: Ignore BOTH the AI and the target Player ---
+                FCollisionQueryParams losParams = AvoidanceQueryParams;
+                losParams.AddIgnoredActor(hitPawn);
+
+                FHitResult losHit;
+                const bool bWallInWay = GetWorld()->LineTraceSingleByChannel(
+                    losHit,
+                    startPos,
+                    targetPos,
+                    ECC_WorldStatic,
+                    losParams
+                );
+
+                if (!bWallInWay)
+                {
+                    hit = currentHit;
+                    DrawDebugLine(GetWorld(), startPos, targetPos, FColor::Red, false, -1.0f, 0, 3.0f);
+                    return true;
+                }
+                else
+                {
+                    // Debug silver line to show what exact obstacle blocked LOS
+                    DrawDebugLine(GetWorld(), startPos, losHit.ImpactPoint, FColor::Silver, false, -1.0f, 0, 2.0f);
+                }
             }
         }
     }
 
-    return false; // Found pawns, but none of them were the player
+    return false;
 }
 
 bool ASDTAIController::isDirectionClear(const FVector& characterLocation, const FVector& direction) const
