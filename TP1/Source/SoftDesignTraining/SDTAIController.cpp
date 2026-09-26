@@ -150,11 +150,25 @@ bool ASDTAIController::TrySeekPickup(const FVector& Origin, const FVector& Desir
 
 bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const
 {
+    APawn* MainPlayer = GetWorld()->GetFirstPlayerController()->GetPawn();
+    if (!MainPlayer) // We don't want to follow every Pawn - Ghost can not chase a Ghost (or can they??)
+    {
+        return false;
+    }
+
+    const FVector PlayerLocation = MainPlayer->GetActorLocation();
+    const float DistanceToPlayer = FVector::Dist(Origin, PlayerLocation);
+
+    bool bIsPlayerInVisionBeam = false;
+
+    const float VisionDistance = 1200.0f;  // Look further than the wall DetectionDistance because we are not blind
+    const float StickinessRadius = 500.0f; // Make it more annoying - because duhhh (Yes Monsieur, I am having fun with my comments, I had more but they deleted them) 
+
     const float forwardOffset = CachedCapsuleRadius + 10.0f;
     const FVector startLocation = Origin + (CurrentDesiredDir.GetSafeNormal2D() * forwardOffset);
-    const FVector endPoint = startLocation + (CurrentDesiredDir.GetSafeNormal2D() * DetectionDistance);
-
+    const FVector endPoint = startLocation + (CurrentDesiredDir.GetSafeNormal2D() * VisionDistance);
     FHitResult hit;
+
     const bool foundPlayer = GetWorld()->SweepSingleByObjectType(
         hit,
         startLocation,
@@ -165,12 +179,36 @@ bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& Cur
         AvoidanceQueryParams
     );
 
-    if (foundPlayer && hit.GetActor())
+    if (foundPlayer && hit.GetActor() == MainPlayer)
     {
-        FVector playerDirection = (hit.GetActor()->GetActorLocation() - Origin).GetSafeNormal2D();
-        OutSteering.Direction = playerDirection;
-        OutSteering.SpeedMultiplier = 1.0f;
-        return true;
+        bIsPlayerInVisionBeam = true;
+    }
+
+    const bool bIsPlayerNear = (DistanceToPlayer <= StickinessRadius);
+
+    if (bIsPlayerInVisionBeam || bIsPlayerNear)
+    {
+        FHitResult sightHit; //do we have a obstacle between this AI and player relation(ship)
+        FCollisionQueryParams sightParams(FName(TEXT("LineOfSightTrace")), false, GetCharacter());
+
+        sightParams.AddIgnoredActor(MainPlayer); //ignore player so we detect only walls in the sight
+
+        const bool bHitWall = GetWorld()->LineTraceSingleByChannel(
+            sightHit,
+            Origin,
+            PlayerLocation,
+            ECC_WorldStatic,
+            sightParams
+        );
+
+		if (!bHitWall) //No wall? Go get that player! (or try to get it idk)
+        {
+            DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Green, false, -1.0f, 0, 2.0f); //debug
+
+            OutSteering.Direction = (PlayerLocation - Origin).GetSafeNormal2D();
+            OutSteering.SpeedMultiplier = 1.0f;
+            return true;
+        }
     }
 
     return false;
