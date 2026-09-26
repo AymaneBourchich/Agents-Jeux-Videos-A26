@@ -23,13 +23,13 @@ private:
     FVector currentSweepDirection = FVector::ZeroVector;
 
     float sweepTurnSpeed = 90.0f;
-    float pickupDetectionDistance = 300.0f;
+    float pickupDetectionDistance = 150.0f;
 
 protected:
     virtual void BeginPlay() override;
 
     UPROPERTY(EditAnywhere, Category = "AI Steering") float DetectionDistance = 150.0f;
-    UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 1.5f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 5.0f;
 
     // Persistent collision settings initialized once
     FCollisionObjectQueryParams DeathObjectTypes;
@@ -39,12 +39,13 @@ protected:
     // Cached radius and shapes
     float CachedCapsuleRadius = 42.0f;
     FCollisionShape WallSweepSphere;
-    FCollisionShape PickupSweepSphere;
+    FCollisionShape DetectionSphere;
 
     bool sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
+	bool isPlayerDetected(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
 
     FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
     FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);

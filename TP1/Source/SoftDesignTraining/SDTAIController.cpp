@@ -25,7 +25,7 @@ void ASDTAIController::BeginPlay()
     {
         CachedCapsuleRadius = character->GetCapsuleComponent()->GetScaledCapsuleRadius();
         WallSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius);
-        PickupSweepSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius * PickupRadiusMultiplier);
+        DetectionSphere = FCollisionShape::MakeSphere(CachedCapsuleRadius * PickupRadiusMultiplier);
     }
 }
 
@@ -47,11 +47,13 @@ bool ASDTAIController::sweepPickup(const FVector& characterLocation, const FVect
 {
     const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * pickupDetectionDistance;
 
-    const bool foundPickup = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PickupObjectTypes, PickupSweepSphere, AvoidanceQueryParams);
-
+    const bool foundPickup = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PickupObjectTypes, DetectionSphere, AvoidanceQueryParams);
+    
+    DrawDebugSphere(GetWorld(), endPoint, (DetectionSphere.GetSphereRadius() - 10.0f), 24, FColor::Green, false, -1.0f); // to remove
+    
     if (foundPickup)
     {
-        DrawDebugSphere(GetWorld(), hit.Location, PickupSweepSphere.GetSphereRadius(), 24, FColor::Magenta, false, -1.0f);
+        DrawDebugSphere(GetWorld(), hit.Location, DetectionSphere.GetSphereRadius(), 24, FColor::Magenta, false, -1.0f);
     }
 
     return foundPickup;
@@ -67,6 +69,20 @@ bool ASDTAIController::isDirectionClear(const FVector& characterLocation, const 
 
     return !wallBlocked && !floorDangerous;
 
+}
+
+bool ASDTAIController::isPlayerDetected(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
+{
+	const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * DetectionDistance;
+
+	const bool foundPlayer = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, FCollisionObjectQueryParams(ECollisionChannel::ECC_Pawn), DetectionSphere, AvoidanceQueryParams);
+
+	if (foundPlayer)
+	{
+		DrawDebugSphere(GetWorld(), hit.Location, DetectionSphere.GetSphereRadius(), 24, FColor::Red, false, -1.0f);
+        return true;
+	}
+    return false;
 }
 
 FVector ASDTAIController::resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead,  FHitResult& pickupHit, bool& canPursuePickup)
