@@ -61,20 +61,35 @@ bool ASDTAIController::sweepPickup(const FVector& characterLocation, const FVect
     return foundPickup;
 }
 
-bool ASDTAIController::sweepPlayer(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const
+bool ASDTAIController::sweepPlayer(const FVector& characterLocation, FHitResult& hit) const
 {
-    const FVector endPoint = characterLocation + direction.GetSafeNormal2D() * PlayerDetectionDistance;
+    const FVector sweepEnd = characterLocation + FVector(0.0f, 0.0f, 1.0f);
 
-    const bool foundPlayer = GetWorld()->SweepSingleByObjectType(hit, characterLocation, endPoint, FQuat::Identity, PlayerObjectTypes, PlayerDetectionSphere, AvoidanceQueryParams);
+    DrawDebugSphere(GetWorld(), characterLocation, PlayerDetectionSphere.GetSphereRadius(), 24, FColor::Yellow, false, -1.0f, 0, 1.5f);
 
-    if (foundPlayer)
+    // 1. Use an Array to catch ALL pawns inside the bubble
+    TArray<FHitResult> hitResults;
+
+    const bool foundPawns = GetWorld()->SweepMultiByObjectType(hitResults, characterLocation, sweepEnd, FQuat::Identity, PlayerObjectTypes, PlayerDetectionSphere, AvoidanceQueryParams);
+
+    if (foundPawns)
     {
-        // Debug visualization showing target locked on the player
-        DrawDebugSphere(GetWorld(), hit.ImpactPoint, PlayerDetectionSphere.GetSphereRadius(), 24, FColor::Red, false, -1.0f);
-        DrawDebugLine(GetWorld(), characterLocation, hit.ImpactPoint, FColor::Red, false, -1.0f, 0, 3.0f);
+        // 2. Loop through everything we hit
+        for (const FHitResult& currentHit : hitResults)
+        {
+            APawn* hitPawn = Cast<APawn>(currentHit.GetActor());
+
+            // 3. Check if this specific Pawn is controlled by the human player
+            if (hitPawn && hitPawn->IsPlayerControlled())
+            {
+                hit = currentHit; // Assign the correct hit data to the out-parameter
+                DrawDebugLine(GetWorld(), characterLocation, hitPawn->GetActorLocation(), FColor::Red, false, -1.0f, 0, 3.0f);
+                return true; // We found the real player, exit immediately
+            }
+        }
     }
 
-    return foundPlayer;
+    return false; // Found pawns, but none of them were the player
 }
 
 bool ASDTAIController::isDirectionClear(const FVector& characterLocation, const FVector& direction) const
@@ -213,6 +228,7 @@ void ASDTAIController::resolveState(const bool hasTrapAhead, const bool hasWallA
     else if (hasSeenPlayer)
     {
         state = STATE::CHASE_PLAYER;
+
     }
     else if (hasPickupAhead)
     {
@@ -264,7 +280,7 @@ void ASDTAIController::Tick(float deltaTime)
     
     const bool hasDeathFloorAhead = sweepFloor(currentActorLocation, desiredDirection, floorHit);
     const bool hasWallAhead = sweepDirection(currentActorLocation, desiredDirection, frontHit);
-    const bool hasSeenPlayer = sweepPlayer(currentActorLocation, desiredDirection, playerHit);
+    const bool hasSeenPlayer = sweepPlayer(currentActorLocation, playerHit);
     const bool hasPickupAhead = sweepPickup(currentActorLocation, desiredDirection, pickupHit);
     
 
@@ -274,8 +290,6 @@ void ASDTAIController::Tick(float deltaTime)
 
     FVector pickupDirection = resolvePickupDecision(currentActorLocation, hasPickupAhead,  pickupHit, canPursuePickup);
 
-    // Death floor avoidance is the number 1 priority currently
-    const bool mustAvoid = hasDeathFloorAhead || hasWallAhead;
     resolveState(hasDeathFloorAhead, hasWallAhead, hasSeenPlayer, hasPickupAhead);
 
     if (state == STATE::AVOID_WALL || state == STATE::AVOID_TRAP)
@@ -283,18 +297,19 @@ void ASDTAIController::Tick(float deltaTime)
         handleAvoidance(currentActorLocation, desiredDirection, speedMultiplier, frontHit);
     }
 
-    else if (hasSeenPlayer) 
+    else if (state == STATE::CHASE_PLAYER) 
     {
-        const FVector playerDirection = (playerHit.ImpactPoint - currentActorLocation).GetSafeNormal2D();
-
-        if (!playerDirection.IsNearlyZero())
+        if (AActor* targetPlayer = playerHit.GetActor())
         {
-            // 2. Set steering toward player at full chase speed
-            desiredDirection = playerDirection;
-            speedMultiplier = 1.0f;
+            const FVector playerDirection = (targetPlayer->GetActorLocation() - currentActorLocation).GetSafeNormal2D();
 
-            // 3. Optional visual debugging for pursuit state
-            DrawDebugDirectionalArrow(GetWorld(), currentActorLocation, currentActorLocation + desiredDirection * 150.0f, 30.0f, FColor::Red, false, -1.0f, 0, 4.0f);
+            if (!playerDirection.IsNearlyZero())
+            {
+                desiredDirection = playerDirection;
+                speedMultiplier = 5.0f;
+
+                DrawDebugDirectionalArrow(GetWorld(), currentActorLocation, currentActorLocation + desiredDirection * 150.0f, 30.0f, FColor::Red, false, -1.0f, 0, 4.0f);
+            }
         }
     }
 

@@ -32,7 +32,7 @@ private:
     FVector avoidanceDirection = FVector::ZeroVector;
     FVector currentSweepDirection = FVector::ZeroVector;
 
-    float sweepTurnSpeed = 90.0f;
+    float sweepTurnSpeed = 360.0f;
     float pickupDetectionDistance = 300.0f;
 
     STATE state;
@@ -43,7 +43,7 @@ protected:
     UPROPERTY(EditAnywhere, Category = "AI Steering") float DetectionDistance = 150.0f;
     UPROPERTY(EditAnywhere, Category = "AI Steering") float PlayerDetectionDistance = 450.0f;
     UPROPERTY(EditAnywhere, Category = "AI Steering") float PickupRadiusMultiplier = 1.5f;
-    UPROPERTY(EditAnywhere, Category = "AI Steering") float PlayerDetectionRadiusMultiplier = 2.0f;
+    UPROPERTY(EditAnywhere, Category = "AI Steering") float PlayerDetectionRadiusMultiplier = 10.0f;
 
     
     FCollisionObjectQueryParams DeathObjectTypes;
@@ -60,7 +60,7 @@ protected:
     bool sweepDirection(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepFloor(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool sweepPickup(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
-    bool sweepPlayer(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
+    bool sweepPlayer(const FVector& characterLocation, FHitResult& hit) const;
 
     bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
 
