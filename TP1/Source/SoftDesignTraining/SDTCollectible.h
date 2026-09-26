@@ -6,6 +6,8 @@
 #include "Engine/StaticMeshActor.h"
 #include "SDTCollectible.generated.h"
 
+class USoundBase;
+class UParticleSystem;
 /**
  * 
  */
@@ -26,12 +28,20 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
         bool isMoveable = false;
 
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Feedback")
+    TObjectPtr<USoundBase> PickupSound;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Feedback")
+    TObjectPtr<UParticleSystem> PickupVFX;
+
     virtual void Tick(float deltaTime) override;
     virtual void BeginPlay() override;
 
     FVector initialPosition;
 
 protected:
+    void PlayFeedback();
+
     FTimerHandle m_CollectCooldownTimer;
 	
 };

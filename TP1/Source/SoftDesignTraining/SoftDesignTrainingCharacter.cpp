@@ -14,15 +14,6 @@ ASoftDesignTrainingCharacter::ASoftDesignTrainingCharacter()
 {
     GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
 
-    m_pickupAudioComponent = CreateDefaultSubobject<UAudioComponent>(TEXT("PickupAudioComponent"));
-    m_pickupVFXComponent = CreateDefaultSubobject<UParticleSystemComponent>(TEXT("PickupVFXComponent"));
-
-    m_pickupAudioComponent->SetupAttachment(GetRootComponent());
-    m_pickupAudioComponent->bAutoActivate = false;
-
-    m_pickupVFXComponent->SetupAttachment(GetRootComponent());
-    m_pickupVFXComponent->bAutoActivate = false;
-
     static ConstructorHelpers::FObjectFinder<UAnimSequence> animFinder(TEXT("/Game/TopDown/Animations/topDown_run.topDown_run"));
 
     if (animFinder.Succeeded())
@@ -51,17 +42,6 @@ void ASoftDesignTrainingCharacter::OnBeginOverlap(UPrimitiveComponent* Overlappe
         if (!collectibleActor->IsOnCooldown())
         {
             OnCollectPowerUp();
-            
-            if (m_pickupAudioComponent)
-            {
-                m_pickupAudioComponent->Play();
-            }
-
-            if (m_pickupVFXComponent)
-            {
-                m_pickupVFXComponent->SetWorldLocation(collectibleActor->GetActorLocation());
-                m_pickupVFXComponent->Activate(true);
-            }
         }
 
         collectibleActor->Collect();
