@@ -1,6 +1,7 @@
 #include "SDTAIController.h"
 #include "SoftDesignTraining.h"
 #include "SoftDesignTrainingCharacter.h"
+#include "SoftDesignTrainingMainCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "DrawDebugHelpers.h"
@@ -80,9 +81,25 @@ FSteeringOutput ASDTAIController::DecideSteering(const FVector& Origin, const FV
     }
 
 	// Priority 2: Follow Player
-    if (TryFollowPlayer(Origin, CurrentDesiredDir, Steering))
+    // Check Player State
+    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
+    const bool bIsPlayerPoweredUp = MainPlayer && MainPlayer->IsPoweredUp();
+
+    if (bIsPlayerPoweredUp)
     {
-        return Steering;
+        // Priority 2a: Run Away
+        if (TryAvoidPlayer(Origin, CurrentDesiredDir, Steering))
+        {
+            return Steering;
+        }
+    }
+    else
+    {
+        // Priority 2b: Chase
+        if (TryFollowPlayer(Origin, CurrentDesiredDir, Steering))
+        {
+            return Steering;
+        }
     }
 
     // Priority 3: Pickup
@@ -150,10 +167,10 @@ bool ASDTAIController::TrySeekPickup(const FVector& Origin, const FVector& Desir
 
 bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const
 {
-    APawn* MainPlayer = GetWorld()->GetFirstPlayerController()->GetPawn();
-    if (!MainPlayer) // We don't want to follow every Pawn - Ghost can not chase a Ghost (or can they??)
+    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
+    if (!MainPlayer) 
     {
-        return false;
+        return false; //If nothing to follow - why am I here?
     }
 
     const FVector PlayerLocation = MainPlayer->GetActorLocation();
@@ -161,7 +178,7 @@ bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& Cur
 
     bool bIsPlayerInVisionBeam = false;
 
-    const float VisionDistance = 1200.0f;  // Look further than the wall DetectionDistance because we are not blind
+    const float VisionDistance = 1200.0f;  // Look further than the DetectionDistance because we are not blind
     const float StickinessRadius = 500.0f; // Make it more annoying - because duhhh (Yes Monsieur, I am having fun with my comments, I had more but they deleted them) 
 
     const float forwardOffset = CachedCapsuleRadius + 10.0f;
@@ -203,12 +220,49 @@ bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& Cur
 
 		if (!bHitWall) //No wall? Go get that player! (or try to get it idk)
         {
-            DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Green, false, -1.0f, 0, 2.0f); //debug
+			DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Green, false, -1.0f, 0, 2.0f); //debug (green = chasing)
 
             OutSteering.Direction = (PlayerLocation - Origin).GetSafeNormal2D();
             OutSteering.SpeedMultiplier = 1.0f;
             return true;
         }
+    }
+
+    return false;
+}
+
+bool ASDTAIController::TryAvoidPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const
+{
+    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
+    if (!MainPlayer)
+    {
+        return false;
+    }
+    const FVector PlayerLocation = MainPlayer->GetActorLocation();
+    const float DistanceToPlayer = FVector::Dist(Origin, PlayerLocation);
+
+    const float PanicRadius = 1500.0f; //me 2 hours before deadline
+
+    FHitResult sightHit;
+    FCollisionQueryParams sightParams(FName(TEXT("FleeSightTrace")), false, GetCharacter());
+    sightParams.AddIgnoredActor(MainPlayer); //we want to see if there is a wall in the way, not a player - so we ignore
+
+    const bool bHitWall = GetWorld()->LineTraceSingleByChannel(
+        sightHit,
+        Origin,
+        PlayerLocation,
+        ECC_WorldStatic,
+        sightParams
+    );
+
+    if (DistanceToPlayer <= PanicRadius && !bHitWall)
+    {
+        FVector FleeDirection = (Origin - PlayerLocation).GetSafeNormal2D(); //we want AI but it does not want us (I wish this was IRL)
+        OutSteering.Direction = FleeDirection;
+
+        DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Blue, false, -1.0f, 0, 2.0f); //debug (blue = fleeing)
+
+        return true;
     }
 
     return false;
