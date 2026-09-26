@@ -68,9 +68,11 @@ protected:
     FVector resolveWallNormal(float& speedMultiplier, const FHitResult& frontHit);
     FVector computeObstacleNormal(const FVector& desiredDirection, float& speedMultiplier, const FHitResult& frontHit);
     FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
-    FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+    FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, const FVector& obstacleNormal, float& speedMultiplier);
 
     void resolveState(const bool hasTrapAhead, const bool hasWallAhead, const bool hasSeenPlayer, const bool hasPickupAhead);
+
+    void handleAvoidance(const FVector& characterLocation, FVector& desiredDirection, float& speedMultiplier, const FHitResult& frontHit);
 
 
 };

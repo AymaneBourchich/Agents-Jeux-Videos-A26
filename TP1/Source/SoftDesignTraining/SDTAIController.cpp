@@ -146,8 +146,10 @@ FVector ASDTAIController::computeTangent(const FVector& obstacleNormal, const FV
 
 }
 
-FVector ASDTAIController::resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier)
+FVector ASDTAIController::resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection,const FVector& obstacleNormal, float& speedMultiplier)
 {
+
+    FVector tangent = computeTangent(obstacleNormal, desiredDirection);
 
     FVector escapeDirection; 
 
@@ -218,6 +220,16 @@ void ASDTAIController::resolveState(const bool hasTrapAhead, const bool hasWallA
     }
 }
 
+void ASDTAIController::handleAvoidance(const FVector& characterLocation, FVector& desiredDirection, float& speedMultiplier, const FHitResult& frontHit)
+{
+    FVector obstacleNormal = computeObstacleNormal(desiredDirection, speedMultiplier, frontHit);
+
+    if (!obstacleNormal.IsNearlyZero())
+    {
+        DrawDebugLine(GetWorld(), frontHit.ImpactPoint, frontHit.ImpactPoint + obstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
+        desiredDirection = resolveEscapeDirection(characterLocation, desiredDirection, obstacleNormal, speedMultiplier);
+    }
+}
 
 void ASDTAIController::Tick(float deltaTime)
 {
@@ -268,14 +280,7 @@ void ASDTAIController::Tick(float deltaTime)
 
     if (state == STATE::AVOID_WALL || state == STATE::AVOID_TRAP)
     {
-        FVector obstacleNormal = computeObstacleNormal(desiredDirection, speedMultiplier, frontHit);
-
-        if (!obstacleNormal.IsNearlyZero())
-        {
-            DrawDebugLine(GetWorld(), frontHit.ImpactPoint, frontHit.ImpactPoint + obstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
-            FVector tangent = computeTangent(obstacleNormal, desiredDirection);
-            desiredDirection = resolveEscapeDirection(currentActorLocation, desiredDirection, tangent, speedMultiplier);
-        }
+        handleAvoidance(currentActorLocation, desiredDirection, speedMultiplier, frontHit);
     }
 
     else if (hasSeenPlayer) 
