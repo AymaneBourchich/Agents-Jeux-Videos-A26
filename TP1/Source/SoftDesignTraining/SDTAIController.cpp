@@ -11,7 +11,7 @@
 void ASDTAIController::BeginPlay()
 {
     Super::BeginPlay();
-
+    // test
     // 1. Setup object channel queries once
     DeathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
     PickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
