@@ -57,12 +57,6 @@ bool ASDTAIController::SweepPickup(const FVector& Origin, const FVector& Directi
     return GetWorld()->SweepSingleByObjectType(OutHit, Origin, EndPoint, FQuat::Identity, PickupObjectTypes, DetectionSphere, AvoidanceQueryParams);
 }
 
-bool ASDTAIController::SweepPlayer(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const
-{
-    const FVector EndPoint = Origin + Direction.GetSafeNormal2D() * DetectionDistance;
-    return GetWorld()->SweepSingleByObjectType(OutHit, Origin, EndPoint, FQuat::Identity, PawnObjectTypes, DetectionSphere, AvoidanceQueryParams);
-}
-
 bool ASDTAIController::IsDirectionClear(const FVector& Origin, const FVector& Direction) const
 {
     FHitResult WallHit, FloorHit;
@@ -85,13 +79,19 @@ FSteeringOutput ASDTAIController::DecideSteering(const FVector& Origin, const FV
         return Steering;
     }
 
-    // Priority 2: Pickup
+	// Priority 2: Follow Player
+    if (TryFollowPlayer(Origin, CurrentDesiredDir, Steering))
+    {
+        return Steering;
+    }
+
+    // Priority 3: Pickup
     if (TrySeekPickup(Origin, CurrentDesiredDir, Steering))
     {
         return Steering;
     }
 
-    // Priority 3: Default forward
+    // Priority 4: Default forward
     return Steering;
 }
 
@@ -145,6 +145,34 @@ bool ASDTAIController::TrySeekPickup(const FVector& Origin, const FVector& Desir
             }
         }
     }
+    return false;
+}
+
+bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const
+{
+    const float forwardOffset = CachedCapsuleRadius + 10.0f;
+    const FVector startLocation = Origin + (CurrentDesiredDir.GetSafeNormal2D() * forwardOffset);
+    const FVector endPoint = startLocation + (CurrentDesiredDir.GetSafeNormal2D() * DetectionDistance);
+
+    FHitResult hit;
+    const bool foundPlayer = GetWorld()->SweepSingleByObjectType(
+        hit,
+        startLocation,
+        endPoint,
+        FQuat::Identity,
+        FCollisionObjectQueryParams(ECollisionChannel::ECC_Pawn),
+        DetectionSphere,
+        AvoidanceQueryParams
+    );
+
+    if (foundPlayer && hit.GetActor())
+    {
+        FVector playerDirection = (hit.GetActor()->GetActorLocation() - Origin).GetSafeNormal2D();
+        OutSteering.Direction = playerDirection;
+        OutSteering.SpeedMultiplier = 1.0f;
+        return true;
+    }
+
     return false;
 }
 

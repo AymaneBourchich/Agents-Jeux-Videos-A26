@@ -51,13 +51,14 @@ private:
     bool SweepDirection(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
     bool SweepFloor(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
     bool SweepPickup(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
-    bool SweepPlayer(const FVector& Origin, const FVector& Direction, FHitResult& OutHit) const;
+    bool SweepPlayer(const FVector& characterLocation, const FVector& direction, FHitResult& hit) const;
     bool IsDirectionClear(const FVector& Origin, const FVector& Direction) const;
 
     // Decision-making pipeline
     FSteeringOutput DecideSteering(const FVector& Origin, const FVector& CurrentDesiredDir);
     bool TryAvoidObstacles(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
     bool TrySeekPickup(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
+    bool TryFollowPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const;
 
     // Obstacle avoidance 
     FVector ComputeObstacleNormal(bool bHasDeathFloor, const FVector& DesiredDir, const FHitResult& FrontHit, float& OutSpeedMultiplier) const;
