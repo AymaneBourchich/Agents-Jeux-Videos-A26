@@ -12,6 +12,8 @@ void ASDTAIController::BeginPlay()
 {
     Super::BeginPlay();
 
+    state = STATE::WANDER;
+
     // 1. Setup object channel queries once
     DeathObjectTypes.AddObjectTypesToQuery(COLLISION_DEATH_OBJECT);
     PickupObjectTypes.AddObjectTypesToQuery(COLLISION_COLLECTIBLE);
@@ -104,22 +106,30 @@ FVector ASDTAIController::resolvePickupDecision(const FVector& characterLocation
 
 }
 
-FVector ASDTAIController::computeObstacleNormal(const bool hasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit)
+FVector ASDTAIController::resolveWallNormal(float& speedMultiplier, const FHitResult& frontHit)
 {
-    if (hasDeathFloorAhead)
-    {
-        return -desiredDirection.GetSafeNormal2D();
-    }
-    else if (frontHit.bStartPenetrating || FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
+    if (frontHit.bStartPenetrating || FMath::Abs(frontHit.ImpactNormal.Z) > 0.5f)
     {
         speedMultiplier = 0.0f;
+        return FVector::ZeroVector;
     }
     else
     {
         return frontHit.ImpactNormal.GetSafeNormal2D();
     }
+}
 
-    return FVector::ZeroVector;
+FVector ASDTAIController::computeObstacleNormal(const FVector& desiredDirection, float& speedMultiplier, const FHitResult& frontHit)
+{
+    if (state == STATE::AVOID_TRAP)
+    {
+        return -desiredDirection.GetSafeNormal2D();
+    }
+    else // potential risk of him leaking in here with any other state
+    {
+        return resolveWallNormal(speedMultiplier, frontHit);
+    }
+    
 
 }
 
@@ -188,6 +198,25 @@ FVector ASDTAIController::resolveEscapeDirection(const FVector& characterLocatio
 
 }
 
+void ASDTAIController::resolveState(const bool hasTrapAhead, const bool hasWallAhead, const bool hasSeenPlayer, const bool hasPickupAhead)
+{
+    if (hasTrapAhead) 
+    {
+        state = STATE::AVOID_TRAP;
+    }
+    else if (hasWallAhead) 
+    {
+        state = STATE::AVOID_WALL;
+    }
+    else if (hasSeenPlayer)
+    {
+        state = STATE::CHASE_PLAYER;
+    }
+    else if (hasPickupAhead)
+    {
+        state = STATE::GATHER_PICKUP;
+    }
+}
 
 
 void ASDTAIController::Tick(float deltaTime)
@@ -220,10 +249,12 @@ void ASDTAIController::Tick(float deltaTime)
     FHitResult pickupHit;
     FHitResult playerHit;
 
-    const bool hasHit = sweepDirection(currentActorLocation, desiredDirection, frontHit);
+    
     const bool hasDeathFloorAhead = sweepFloor(currentActorLocation, desiredDirection, floorHit);
-    const bool hasPickupAhead = sweepPickup(currentActorLocation, desiredDirection, pickupHit);
+    const bool hasWallAhead = sweepDirection(currentActorLocation, desiredDirection, frontHit);
     const bool hasSeenPlayer = sweepPlayer(currentActorLocation, desiredDirection, playerHit);
+    const bool hasPickupAhead = sweepPickup(currentActorLocation, desiredDirection, pickupHit);
+    
 
     float speedMultiplier = 1.0f;
 
@@ -232,16 +263,16 @@ void ASDTAIController::Tick(float deltaTime)
     FVector pickupDirection = resolvePickupDecision(currentActorLocation, hasPickupAhead,  pickupHit, canPursuePickup);
 
     // Death floor avoidance is the number 1 priority currently
-    const bool mustAvoid = hasDeathFloorAhead || hasHit;
+    const bool mustAvoid = hasDeathFloorAhead || hasWallAhead;
+    resolveState(hasDeathFloorAhead, hasWallAhead, hasSeenPlayer, hasPickupAhead);
 
-    if (mustAvoid)
+    if (state == STATE::AVOID_WALL || state == STATE::AVOID_TRAP)
     {
-        FVector obstacleNormal = computeObstacleNormal(hasDeathFloorAhead, desiredDirection, speedMultiplier, frontHit);
+        FVector obstacleNormal = computeObstacleNormal(desiredDirection, speedMultiplier, frontHit);
 
         if (!obstacleNormal.IsNearlyZero())
         {
             DrawDebugLine(GetWorld(), frontHit.ImpactPoint, frontHit.ImpactPoint + obstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
-
             FVector tangent = computeTangent(obstacleNormal, desiredDirection);
             desiredDirection = resolveEscapeDirection(currentActorLocation, desiredDirection, tangent, speedMultiplier);
         }
@@ -269,16 +300,17 @@ void ASDTAIController::Tick(float deltaTime)
     }
 
     avoidanceDirection = desiredDirection;
-
-    const FRotator sweepRotation =FMath::RInterpConstantTo(currentSweepDirection.Rotation(), desiredDirection.Rotation(), deltaTime, sweepTurnSpeed);
-
+    const FRotator sweepRotation = FMath::RInterpConstantTo(currentSweepDirection.Rotation(), desiredDirection.Rotation(), deltaTime, sweepTurnSpeed);
     currentSweepDirection = sweepRotation.Vector().GetSafeNormal2D();
+
+    character->updateMovement(desiredDirection * speedMultiplier, deltaTime);
+
+
 
     FHitResult visibleWallHit;
     FHitResult visibleFloorHit;
 
     const bool visibleWallDetected = sweepDirection(currentActorLocation, currentSweepDirection, visibleWallHit);
-
     const bool visibleFloorDetected = sweepFloor(currentActorLocation, currentSweepDirection, visibleFloorHit);
 
     const FVector visibleEnd = currentActorLocation + currentSweepDirection * DetectionDistance;
@@ -289,5 +321,5 @@ void ASDTAIController::Tick(float deltaTime)
 
     DrawDebugDirectionalArrow(GetWorld(), currentActorLocation, currentActorLocation + currentSweepDirection * 100.0f, 20.0f, FColor::Cyan, false, -1.0f, 0, 3.0f);
 
-    character->updateMovement(desiredDirection * speedMultiplier, deltaTime);
+    
 }

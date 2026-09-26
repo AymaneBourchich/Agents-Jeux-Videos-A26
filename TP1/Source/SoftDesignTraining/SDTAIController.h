@@ -8,6 +8,16 @@
 
 #include "SDTAIController.generated.h"
 
+enum class STATE
+{
+    AVOID_TRAP,
+    FLEE_FROM_PLAYER,
+    AVOID_WALL,
+    CHASE_PLAYER,
+    GATHER_PICKUP,
+    WANDER,
+};
+
 /**
  * 
  */
@@ -24,6 +34,8 @@ private:
 
     float sweepTurnSpeed = 90.0f;
     float pickupDetectionDistance = 300.0f;
+
+    STATE state;
 
 protected:
     virtual void BeginPlay() override;
@@ -53,9 +65,12 @@ protected:
     bool isDirectionClear(const FVector& characterLocation, const FVector& direction) const;
 
     FVector resolvePickupDecision(const FVector& characterLocation, bool hasPickupAhead, FHitResult& pickupHit, bool& canPursuePickup);
-    FVector computeObstacleNormal(const bool HasDeathFloorAhead, const FVector& desiredDirection, float& speedMultiplier, FHitResult& frontHit);
+    FVector resolveWallNormal(float& speedMultiplier, const FHitResult& frontHit);
+    FVector computeObstacleNormal(const FVector& desiredDirection, float& speedMultiplier, const FHitResult& frontHit);
     FVector computeTangent(const FVector& obstacleNormal, const FVector& desiredDirection);
     FVector resolveEscapeDirection(const FVector& characterLocation, const FVector& desiredDirection, FVector& tangent, float& speedMultiplier);
+
+    void resolveState(const bool hasTrapAhead, const bool hasWallAhead, const bool hasSeenPlayer, const bool hasPickupAhead);
 
 
 };
