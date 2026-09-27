@@ -215,10 +215,9 @@ bool ASDTAIController::TryAvoidDeathTraps(const FVector& Origin, const FVector& 
 bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const
 {
     FHitResult FrontHit;
-    if (!SweepDirection(Origin, DesiredDir, FrontHit))
-    {
-        return false;
-    }
+    if (!SweepDirection(Origin, DesiredDir, FrontHit)) return false;
+
+    if (FrontHit.GetActor() && FrontHit.GetActor()->IsA<ASoftDesignTrainingMainCharacter>()) return false; // it detects the player and think it's a wall - smh
 
     float SpeedMult = 1.0f;
     FVector ObstacleNormal = FrontHit.ImpactNormal.GetSafeNormal2D();
@@ -237,7 +236,7 @@ bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& Desir
         return true;
     }
 
-    OutSteering.SpeedMultiplier = 0.0f; //might need change
+    OutSteering.SpeedMultiplier = 0.0f;
     return true;
 }
 
