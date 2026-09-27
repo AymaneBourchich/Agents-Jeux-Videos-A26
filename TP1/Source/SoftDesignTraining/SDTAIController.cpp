@@ -78,7 +78,7 @@ FSteeringOutput ASDTAIController::DecideSteering(const FVector& Origin, const FV
     else if (!bIsPlayerPoweredUp && TryFollowPlayer(Origin, CurrentDesiredDir, Steering)) {} // Priority 3: Chase
     else if (TrySeekPickup(Origin, CurrentDesiredDir, Steering)){}// Priority 4: Pickup
 
-    TryAvoidDeathTraps(Origin, CurrentDesiredDir, Steering); // Priority 1: Death Trap
+    TryAvoidDeathTraps(Origin, Steering.Direction, Steering); // Priority 1: Death Trap
 	TryAvoidWalls(Origin, Steering.Direction, Steering); // Priority 1: Navigation / Avoid walls
 
     return Steering;
