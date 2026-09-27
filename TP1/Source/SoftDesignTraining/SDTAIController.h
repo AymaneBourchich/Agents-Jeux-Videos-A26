@@ -56,10 +56,11 @@ private:
 
     // Decision-making pipeline
     FSteeringOutput DecideSteering(const FVector& Origin, const FVector& CurrentDesiredDir);
-    bool TryAvoidObstacles(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
     bool TrySeekPickup(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering);
     bool TryFollowPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const;
     bool TryAvoidPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const;
+    bool TryAvoidDeathTraps(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const;
+    bool TryAvoidWalls(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const;
 
     // Obstacle avoidance 
     FVector ComputeObstacleNormal(bool bHasDeathFloor, const FVector& DesiredDir, const FHitResult& FrontHit, float& OutSpeedMultiplier) const;

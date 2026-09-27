@@ -52,9 +52,6 @@ bool ASDTAIController::SweepPickup(const FVector& Origin, const FVector& Directi
 {
     const FVector EndPoint = Origin + Direction.GetSafeNormal2D() * PickupDetectionDistance;
 
-	// Debug visualization to remove
-    DrawDebugSphere(GetWorld(), EndPoint, (DetectionSphere.GetSphereRadius() - 10.0f), 24, FColor::Green, false, -1.0f);
-
     return GetWorld()->SweepSingleByObjectType(OutHit, Origin, EndPoint, FQuat::Identity, PickupObjectTypes, DetectionSphere, AvoidanceQueryParams);
 }
 
@@ -74,70 +71,19 @@ FSteeringOutput ASDTAIController::DecideSteering(const FVector& Origin, const FV
     Steering.Direction = CurrentDesiredDir;
     Steering.SpeedMultiplier = 1.0f;
 
-    // Priority 1: Obstacle & Death Trap
-    if (TryAvoidObstacles(Origin, CurrentDesiredDir, Steering))
-    {
-        return Steering;
-    }
-
-	// Priority 2: Follow Player
-    // Check Player State
     ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
     const bool bIsPlayerPoweredUp = MainPlayer && MainPlayer->IsPoweredUp();
 
-    if (bIsPlayerPoweredUp)
-    {
-        // Priority 2a: Run Away
-        if (TryAvoidPlayer(Origin, CurrentDesiredDir, Steering))
-        {
-            return Steering;
-        }
-    }
-    else
-    {
-        // Priority 2b: Chase
-        if (TryFollowPlayer(Origin, CurrentDesiredDir, Steering))
-        {
-            return Steering;
-        }
-    }
+    // 1. Determine Behavioral Goal (Update Steering)
+    if (TryAvoidDeathTraps(Origin, CurrentDesiredDir, Steering)){} // Priority 1: Death Trap
+    else if (bIsPlayerPoweredUp && TryAvoidPlayer(Origin, CurrentDesiredDir, Steering)){} // Priority 2: Run Away
+    else if (!bIsPlayerPoweredUp && TryFollowPlayer(Origin, CurrentDesiredDir, Steering)) {} // Priority 3: Chase
+    else if (TrySeekPickup(Origin, CurrentDesiredDir, Steering)){}// Priority 4: Pickup
 
-    // Priority 3: Pickup
-    if (TrySeekPickup(Origin, CurrentDesiredDir, Steering))
-    {
-        return Steering;
-    }
+    // 2. Navigation Filter (Avoid walls all the time)
+    TryAvoidWalls(Origin, Steering.Direction, Steering);
 
-    // Priority 4: Default forward
     return Steering;
-}
-
-bool ASDTAIController::TryAvoidObstacles(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering)
-{
-    FHitResult FrontHit, FloorHit;
-    const bool isWallAhead = SweepDirection(Origin, DesiredDir, FrontHit);
-    const bool isHazardFloorAhead = SweepFloor(Origin, DesiredDir, FloorHit);
-
-    if (!isWallAhead && !isHazardFloorAhead)
-    {
-        return false;
-    }
-
-    float SpeedMult = 1.0f;
-    const FVector ObstacleNormal = ComputeObstacleNormal(isHazardFloorAhead, DesiredDir, FrontHit, SpeedMult);
-
-    if (!ObstacleNormal.IsNearlyZero())
-    {
-        DrawDebugLine(GetWorld(), FrontHit.ImpactPoint, FrontHit.ImpactPoint + ObstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
-
-        const FVector Tangent = ComputeTangent(ObstacleNormal, DesiredDir);
-        OutSteering.Direction = ResolveEscapeDirection(Origin, DesiredDir, Tangent, SpeedMult);
-        OutSteering.SpeedMultiplier = SpeedMult;
-        return true;
-    }
-
-    OutSteering.SpeedMultiplier = 0.0f;
-    return true;
 }
 
 bool ASDTAIController::TrySeekPickup(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering)
@@ -234,31 +180,17 @@ bool ASDTAIController::TryFollowPlayer(const FVector& Origin, const FVector& Cur
 bool ASDTAIController::TryAvoidPlayer(const FVector& Origin, const FVector& CurrentDesiredDir, FSteeringOutput& OutSteering) const
 {
     ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
-    if (!MainPlayer)
-    {
-        return false;
-    }
+    if (!MainPlayer || !MainPlayer->IsPoweredUp()) return false;
+
     const FVector PlayerLocation = MainPlayer->GetActorLocation();
     const float DistanceToPlayer = FVector::Dist(Origin, PlayerLocation);
 
     const float PanicRadius = 1500.0f; //me 2 hours before deadline
 
-    FHitResult sightHit;
-    FCollisionQueryParams sightParams(FName(TEXT("FleeSightTrace")), false, GetCharacter());
-    sightParams.AddIgnoredActor(MainPlayer); //we want to see if there is a wall in the way, not a player - so we ignore
-
-    const bool bHitWall = GetWorld()->LineTraceSingleByChannel(
-        sightHit,
-        Origin,
-        PlayerLocation,
-        ECC_WorldStatic,
-        sightParams
-    );
-
-    if (DistanceToPlayer <= PanicRadius && !bHitWall)
+    if (FVector::Dist(Origin, PlayerLocation) <= PanicRadius)
     {
-        FVector FleeDirection = (Origin - PlayerLocation).GetSafeNormal2D(); //we want AI but it does not want us (I wish this was IRL)
-        OutSteering.Direction = FleeDirection;
+        OutSteering.Direction = (Origin - PlayerLocation).GetSafeNormal2D();
+        OutSteering.SpeedMultiplier = 1.0f;
 
         DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Blue, false, -1.0f, 0, 2.0f); //debug (blue = fleeing)
 
@@ -266,6 +198,47 @@ bool ASDTAIController::TryAvoidPlayer(const FVector& Origin, const FVector& Curr
     }
 
     return false;
+}
+
+bool ASDTAIController::TryAvoidDeathTraps(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const
+{
+    FHitResult FloorHit;
+    if (SweepFloor(Origin, DesiredDir, FloorHit))
+    {
+        OutSteering.Direction = -DesiredDir.GetSafeNormal2D();
+        OutSteering.SpeedMultiplier = 1.0f;
+        return true;
+    }
+    return false;
+}
+
+bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const
+{
+    FHitResult FrontHit;
+    if (!SweepDirection(Origin, DesiredDir, FrontHit))
+    {
+        return false;
+    }
+
+    float SpeedMult = 1.0f;
+    FVector ObstacleNormal = FrontHit.ImpactNormal.GetSafeNormal2D();
+
+    if (FrontHit.bStartPenetrating || FMath::Abs(FrontHit.ImpactNormal.Z) > 0.5f)
+    {
+        SpeedMult = 0.0f;
+    }
+    else if (!ObstacleNormal.IsNearlyZero())
+    {
+        DrawDebugLine(GetWorld(), FrontHit.ImpactPoint, FrontHit.ImpactPoint + ObstacleNormal * 100.0f, FColor::Yellow, false, -1.0f, 0, 3.0f);
+
+        const FVector Tangent = ComputeTangent(ObstacleNormal, DesiredDir);
+        OutSteering.Direction = ResolveEscapeDirection(Origin, DesiredDir, Tangent, SpeedMult);
+        OutSteering.SpeedMultiplier = SpeedMult;
+        return true;
+    }
+
+    OutSteering.SpeedMultiplier = 0.0f; //might need change
+    return true;
 }
 
 // -----------------------------------------------------------------------------
