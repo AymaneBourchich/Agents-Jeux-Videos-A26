@@ -18,7 +18,6 @@ public:
     FVector getVelocity(FVector direction, float deltaTime);
     void updateAnimationState();
     void updateMovement(FVector desiredDirection, float deltaTime);
-    void removeVelocityIntoWall(const FVector& wallNormal);
 
     UPROPERTY(EditAnywhere, Category = "Animation")
     UAnimSequence* m_runAnimation;

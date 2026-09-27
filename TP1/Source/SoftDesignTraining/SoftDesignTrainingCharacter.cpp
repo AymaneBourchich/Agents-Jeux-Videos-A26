@@ -103,14 +103,3 @@ void ASoftDesignTrainingCharacter::updateAnimationState()
     }
 }
 
-void ASoftDesignTrainingCharacter::removeVelocityIntoWall(
-    const FVector& wallNormal) 
-{
-    const float intoWall = FVector::DotProduct(m_currentVelocity, wallNormal);
-
-    if (intoWall < 0.0f)
-    {
-        m_currentVelocity -= intoWall * wallNormal;
-    }
-}
-
