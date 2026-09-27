@@ -73,15 +73,13 @@ FSteeringOutput ASDTAIController::DecideSteering(const FVector& Origin, const FV
 
     ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
     const bool bIsPlayerPoweredUp = MainPlayer && MainPlayer->IsPoweredUp();
-
-    // 1. Determine Behavioral Goal (Update Steering)
-    if (TryAvoidDeathTraps(Origin, CurrentDesiredDir, Steering)){} // Priority 1: Death Trap
-    else if (bIsPlayerPoweredUp && TryAvoidPlayer(Origin, CurrentDesiredDir, Steering)){} // Priority 2: Run Away
+    
+    if (bIsPlayerPoweredUp && TryAvoidPlayer(Origin, CurrentDesiredDir, Steering)){} // Priority 2: Run Away
     else if (!bIsPlayerPoweredUp && TryFollowPlayer(Origin, CurrentDesiredDir, Steering)) {} // Priority 3: Chase
     else if (TrySeekPickup(Origin, CurrentDesiredDir, Steering)){}// Priority 4: Pickup
 
-    // 2. Navigation Filter (Avoid walls all the time)
-    TryAvoidWalls(Origin, Steering.Direction, Steering);
+    TryAvoidDeathTraps(Origin, CurrentDesiredDir, Steering); // Priority 1: Death Trap
+	TryAvoidWalls(Origin, Steering.Direction, Steering); // Priority 1: Navigation / Avoid walls
 
     return Steering;
 }
@@ -228,8 +226,8 @@ bool ASDTAIController::TryAvoidDeathTraps(const FVector& Origin, const FVector& 
 bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const
 {
     FHitResult FrontHit;
-    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
     if (!SweepDirection(Origin, DesiredDir, FrontHit)) return false;
+    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
     if (FrontHit.GetActor() == MainPlayer) return false;
 
     float SpeedMult = 1.0f;
@@ -238,10 +236,6 @@ bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& Desir
     if (FrontHit.bStartPenetrating || FMath::Abs(FrontHit.ImpactNormal.Z) > 0.5f)
     {
         SpeedMult = 0.0f;
-    }
-    if (FrontHit.GetActor() == MainPlayer)
-    {
-        return false; 
     }
     else if (!ObstacleNormal.IsNearlyZero())
     {
@@ -253,7 +247,6 @@ bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& Desir
         return true;
     }
 
-    OutSteering.SpeedMultiplier = 0.0f; //might need change
     return true;
 }
 
