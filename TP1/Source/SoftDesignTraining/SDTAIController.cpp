@@ -189,11 +189,24 @@ bool ASDTAIController::TryAvoidPlayer(const FVector& Origin, const FVector& Curr
 
     if (FVector::Dist(Origin, PlayerLocation) <= PanicRadius)
     {
+        
+        FHitResult SightHit; // Line of sight check
+        FCollisionQueryParams SightParams(FName(TEXT("PanicSightTrace")), false, GetCharacter());
+        SightParams.AddIgnoredActor(MainPlayer); // Ignore the player so we only hit environment walls
+
+        const bool bHitWall = GetWorld()->LineTraceSingleByChannel(
+            SightHit,
+            Origin,
+            PlayerLocation,
+            ECC_WorldStatic,
+            SightParams
+        );
+
+        if (bHitWall) return false; //now you can not see me
+
         OutSteering.Direction = (Origin - PlayerLocation).GetSafeNormal2D();
-        OutSteering.SpeedMultiplier = 1.0f;
 
-        DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Blue, false, -1.0f, 0, 2.0f); //debug (blue = fleeing)
-
+		DrawDebugLine(GetWorld(), Origin, PlayerLocation, FColor::Blue, false, -1.0f, 0, 2.0f); // debug (blue = running away)
         return true;
     }
 
@@ -215,10 +228,9 @@ bool ASDTAIController::TryAvoidDeathTraps(const FVector& Origin, const FVector& 
 bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& DesiredDir, FSteeringOutput& OutSteering) const
 {
     FHitResult FrontHit;
-    if (!SweepDirection(Origin, DesiredDir, FrontHit))
-    {
-        return false;
-    }
+    ASoftDesignTrainingMainCharacter* MainPlayer = Cast<ASoftDesignTrainingMainCharacter>(GetWorld()->GetFirstPlayerController()->GetPawn());
+    if (!SweepDirection(Origin, DesiredDir, FrontHit)) return false;
+    if (FrontHit.GetActor() == MainPlayer) return false;
 
     float SpeedMult = 1.0f;
     FVector ObstacleNormal = FrontHit.ImpactNormal.GetSafeNormal2D();
@@ -226,6 +238,10 @@ bool ASDTAIController::TryAvoidWalls(const FVector& Origin, const FVector& Desir
     if (FrontHit.bStartPenetrating || FMath::Abs(FrontHit.ImpactNormal.Z) > 0.5f)
     {
         SpeedMult = 0.0f;
+    }
+    if (FrontHit.GetActor() == MainPlayer)
+    {
+        return false; 
     }
     else if (!ObstacleNormal.IsNearlyZero())
     {
