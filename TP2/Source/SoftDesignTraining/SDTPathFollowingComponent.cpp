@@ -32,6 +32,15 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
     else
     {
         // Update navigation along path (move along)
+        AController* AIController = Cast<AController>(GetOwner());
+        APawn* MyPawn = AIController ? AIController->GetPawn() : nullptr;
+        const FVector PawnLocation = MyPawn->GetActorLocation();
+
+        FVector TargetDirection = (segmentEnd.Location - PawnLocation).GetSafeNormal();
+        MyPawn->AddMovementInput(TargetDirection);
+
+
+
     }
 }
 
@@ -54,6 +63,7 @@ void USDTPathFollowingComponent::SetMoveSegment(int32 segmentStartIndex)
     else
     {
         // Handle normal segments
+        
     }
 }
 

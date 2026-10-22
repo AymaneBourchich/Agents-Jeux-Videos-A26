@@ -31,6 +31,8 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 				// TODO : Agents wants to move towards actor
 
 				m_BoatState = BoatState::GO_TO_START_BRIDGE;
+				// Call MoveToActor and MoveToLocation 
+				
 			}
 
 			break;

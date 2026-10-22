@@ -86,6 +86,15 @@ void ASoftDesignTrainingPlayerController::MoveCharacter()
     // TODO : find the position of the mouse in the world 
     // And move the agent to this position IF possible
     // Validate you can move through m_CanMoveCharacter
+    double mouseX;
+    double mouseY; 
+    GetMousePosition(mouseX, mouseY);
+
+    FVector characterLocation = GetPawn()->GetActorLocation();
+    FVector GoalLocation(mouseX, mouseY, characterLocation.Z);
+
+    UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, characterLocation + FVector(200, 50, 0));
+    
 }
 
 void ASoftDesignTrainingPlayerController::Activate()
