@@ -39,6 +39,18 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
             return;
         }
         const FVector PawnLocation = MyPawn->GetActorLocation();
+        // Draw navigation path
+
+        for (int32 i = 0; i < points.Num(); i++)
+        {
+            DrawDebugSphere(GetWorld(),  points[i].Location, 15.f, 8, FColor::Green, false, 0.1f);
+
+            // Connect consecutive waypoints
+            if (i < points.Num() - 1)
+            {
+                DrawDebugLine(GetWorld(), points[i].Location, points[i + 1].Location, FColor::Red, false, 0.1f, 0, 3.f);
+            }
+        }
 
         FVector TargetDirection = (segmentEnd.Location - PawnLocation).GetSafeNormal();
         MyPawn->AddMovementInput(TargetDirection);
