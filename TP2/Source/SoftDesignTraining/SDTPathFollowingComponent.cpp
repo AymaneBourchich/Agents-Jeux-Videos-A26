@@ -45,14 +45,32 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
         {
             DrawDebugSphere(GetWorld(),  points[i].Location, 15.f, 8, FColor::Green, false, 0.1f);
 
-            // Connect consecutive waypoints
             if (i < points.Num() - 1)
             {
                 DrawDebugLine(GetWorld(), points[i].Location, points[i + 1].Location, FColor::Red, false, 0.1f, 0, 3.f);
             }
         }
 
-        FVector TargetDirection = (segmentEnd.Location - PawnLocation).GetSafeNormal();
+        FVector CurrentDirection = (segmentEnd.Location - PawnLocation).GetSafeNormal();
+        FVector TargetDirection = CurrentDirection;
+
+        if (MoveSegmentEndIndex + 1 < points.Num())
+        {
+            const FVector NextDirection = (points[MoveSegmentEndIndex + 1].Location - segmentEnd.Location).GetSafeNormal();
+
+            float DistanceToCorner = FVector::Dist(PawnLocation, segmentEnd.Location);
+            float LookAheadAlpha = FMath::Clamp(1.0f - DistanceToCorner / 200.0f, 0.0f, 0.25f);
+
+            TargetDirection = FMath::Lerp(CurrentDirection, NextDirection, LookAheadAlpha).GetSafeNormal();
+        }
+
+        if (!TargetDirection.IsNearlyZero())
+        {
+            const FRotator TargetRotation = TargetDirection.Rotation();
+            const FRotator SmoothRotation = FMath::RInterpTo(MyPawn->GetActorRotation(), TargetRotation, DeltaTime, 5.0f);
+            MyPawn->SetActorRotation(SmoothRotation);
+        }
+
         MyPawn->AddMovementInput(TargetDirection);
 
 
