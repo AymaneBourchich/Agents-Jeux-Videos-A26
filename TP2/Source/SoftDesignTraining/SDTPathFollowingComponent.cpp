@@ -34,6 +34,10 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
         // Update navigation along path (move along)
         AController* AIController = Cast<AController>(GetOwner());
         APawn* MyPawn = AIController ? AIController->GetPawn() : nullptr;
+        if (!MyPawn)
+        {
+            return;
+        }
         const FVector PawnLocation = MyPawn->GetActorLocation();
 
         FVector TargetDirection = (segmentEnd.Location - PawnLocation).GetSafeNormal();

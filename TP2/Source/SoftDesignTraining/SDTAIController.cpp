@@ -11,6 +11,8 @@
 #include "SDTUtils.h"
 #include "EngineUtils.h"
 
+#include "Blueprint/AIBlueprintHelperLibrary.h"
+
 #include "NavigationSystem.h"
 
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
@@ -40,6 +42,9 @@ void ASDTAIController::GoToBestTarget(float deltaTime)
             if (actor != nullptr)
             {
                 // TODO : Agents wants to move towards actor
+
+                UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
+
 
                 m_PedestrianState = PedestrianState::GO_TO_BRIDGE;
             }
@@ -73,6 +78,7 @@ void ASDTAIController::GoToBestTarget(float deltaTime)
             if (actor != nullptr)
             {
                 // TODO : Agents wants to move towards actor
+                UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
             }
             
             break;
