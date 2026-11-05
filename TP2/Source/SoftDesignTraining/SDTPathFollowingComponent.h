@@ -21,10 +21,10 @@ public:
 
 
     UPROPERTY(EditAnywhere, Category = "Movement|Jump")
-    float JumpSpeed = 400.f;
+    float JumpSpeed = 800.f;
 
     UPROPERTY(EditAnywhere, Category = "Movement|Jump")
-    float JumpHeight = 200.f;
+    float JumpHeight = 250.f;
 
     UPROPERTY(BlueprintReadOnly)
     float jumProgress{ 0.f };

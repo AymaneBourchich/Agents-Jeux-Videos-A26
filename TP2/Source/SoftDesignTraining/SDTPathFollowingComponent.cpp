@@ -9,8 +9,6 @@
 #include "NavigationSystem.h"
 #include "NavLinkCustomInterface.h"
 #include "SoftDesignTrainingMainCharacter.h"
-
-
 #include "DrawDebugHelpers.h"
 
 USDTPathFollowingComponent::USDTPathFollowingComponent(const FObjectInitializer& ObjectInitializer)
@@ -26,57 +24,47 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
 {
     AController* AIController = Cast<AController>(GetOwner());
     APawn* MyPawn = AIController ? AIController->GetPawn() : nullptr;
-    if (!MyPawn)
+
+    if (!MyPawn || !Path.IsValid())
     {
         return;
     }
 
     const TArray<FNavPathPoint>& points = Path->GetPathPoints();
+
+    if (!points.IsValidIndex(MoveSegmentStartIndex) || !points.IsValidIndex(MoveSegmentEndIndex))
+    {
+        return;
+    }
+
     const FNavPathPoint& segmentStart = points[MoveSegmentStartIndex];
     const FNavPathPoint& segmentEnd = points[MoveSegmentEndIndex];
 
-    
-
     const FVector PawnLocation = MyPawn->GetActorLocation();
-    ASoftDesignTrainingMainCharacter* Character = Cast<ASoftDesignTrainingMainCharacter>(MyPawn);
 
     if (SDTUtils::HasJumpFlag(segmentStart))
     {
-        // Update jump along path / nav link proxy
-        
+        // Monitor the physics-based jump.
+        ACharacter* JumpCharacter = Cast<ACharacter>(MyPawn);
+        if (!JumpCharacter) return;
 
-        jumProgress = FMath::Min(jumProgress + DeltaTime / jumpDuration, 1.f);
+        UCharacterMovementComponent* Move = JumpCharacter->GetCharacterMovement();
 
-        FVector newLocation = FMath::Lerp(jumpStartLocation, jumpEndLocation, jumProgress);
-
-        UCurveFloat* curve = Character->JumpCurve;
-
-        newLocation.Z += curve->GetFloatValue(jumProgress) * JumpHeight;
-
-        MyPawn->SetActorLocation(newLocation);
-
-        if (jumProgress >= 1.f)
+        if (isJumping && Move->IsMovingOnGround())
         {
             isJumping = false;
-            
-
-            if (Character)
-            {
-                Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-                
-            }
         }
+
+        return;
     }
     else
     {
-        // Update navigation along path (move along)
-        
-        
-        // Draw navigation path
+        // Update navigation along path (move along).
 
+        // Draw navigation path.
         for (int32 i = 0; i < points.Num(); i++)
         {
-            DrawDebugSphere(GetWorld(),  points[i].Location, 15.f, 8, FColor::Green, false, 0.1f);
+            DrawDebugSphere(GetWorld(), points[i].Location, 15.f, 8, FColor::Green, false, 0.1f);
 
             if (i < points.Num() - 1)
             {
@@ -105,8 +93,6 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
         }
 
         MyPawn->AddMovementInput(TargetDirection);
-
-
     }
 }
 
@@ -116,38 +102,61 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
 */
 void USDTPathFollowingComponent::SetMoveSegment(int32 segmentStartIndex)
 {
-
     Super::SetMoveSegment(segmentStartIndex);
 
     isJumping = false;
+
     AController* AIController = Cast<AController>(GetOwner());
     ACharacter* Character = AIController ? Cast<ACharacter>(AIController->GetPawn()) : nullptr;
-    if (!Character)
+
+    if (!Character || !Path.IsValid())
+    {
         return;
+    }
 
     const TArray<FNavPathPoint>& points = Path->GetPathPoints();
+
+    if (!points.IsValidIndex(MoveSegmentStartIndex) || !points.IsValidIndex(MoveSegmentEndIndex))
+    {
+        return;
+    }
 
     const FNavPathPoint& segmentStart = points[MoveSegmentStartIndex];
 
     if (SDTUtils::HasJumpFlag(segmentStart) && FNavMeshNodeFlags(segmentStart.Flags).IsNavLink())
     {
-        // Handle starting jump
-        const FVector PawnLocation = Character->GetActorLocation();
-        const FVector NavLinkEnd = points[MoveSegmentEndIndex].Location;
+        // Initialize physics-based jump.
+        UCharacterMovementComponent* Move = Character->GetCharacterMovement();
 
-        jumpStartLocation = PawnLocation;
-        jumpEndLocation = NavLinkEnd + NavLinkEnd + FVector(0, 0, PawnLocation.Z - segmentStart.Location.Z);
-        jumpDuration = FMath::Max(FVector::Dist2D(jumpStartLocation, jumpEndLocation) / JumpSpeed, 0.1f);
-        jumProgress = 0.f;
+        const float HalfHeight = Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+        jumpStartLocation = Character->GetActorLocation();
+        jumpEndLocation = points[MoveSegmentEndIndex].Location + FVector(0.f, 0.f, HalfHeight);
+
+        const float FlightTime = FMath::Max(FVector::Dist2D(jumpStartLocation, jumpEndLocation) / JumpSpeed, 0.1f);
+
+        const FVector Displacement = jumpEndLocation - jumpStartLocation;
+        const float Gravity = Move->GetGravityZ();
+
+        FVector LaunchVelocity;
+        LaunchVelocity.X = Displacement.X / FlightTime;
+        LaunchVelocity.Y = Displacement.Y / FlightTime;
+        LaunchVelocity.Z = (Displacement.Z - 0.5f * Gravity * FlightTime * FlightTime) / FlightTime;
+
+        Move->StopMovementImmediately();
+        Move->SetMovementMode(MOVE_Falling);
+        Move->AddImpulse(LaunchVelocity, true);
+
         isJumping = true;
 
-        Character->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+        Character->SetActorRotation(LaunchVelocity.GetSafeNormal2D().Rotation());
+
+        DrawDebugSphere(GetWorld(), jumpStartLocation, 20.f, 8, FColor::Blue, false, 3.f);
+        DrawDebugSphere(GetWorld(), jumpEndLocation, 20.f, 8, FColor::Yellow, false, 3.f);
     }
     else
     {
-        // Handle normal segments
-         Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-        
+        // Handle normal segments.
+        Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     }
 }
-
