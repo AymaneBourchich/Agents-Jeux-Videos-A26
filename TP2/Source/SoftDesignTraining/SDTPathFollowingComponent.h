@@ -6,6 +6,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "SDTPathFollowingComponent.generated.h"
 
+
 /**
 *
 */
@@ -18,9 +19,20 @@ public:
     virtual void FollowPathSegment(float deltaTime) override;
     virtual void SetMoveSegment(int32 segmentStartIndex) override;
 
+
+    UPROPERTY(EditAnywhere, Category = "Movement|Jump")
+    float JumpSpeed = 400.f;
+
+    UPROPERTY(EditAnywhere, Category = "Movement|Jump")
+    float JumpHeight = 200.f;
+
     UPROPERTY(BlueprintReadOnly)
     float jumProgress{ 0.f };
 
     UPROPERTY(BlueprintReadOnly)
     bool isJumping{ false };
+
+    float jumpDuration = 1.f;
+    FVector jumpStartLocation;
+    FVector jumpEndLocation;
 };

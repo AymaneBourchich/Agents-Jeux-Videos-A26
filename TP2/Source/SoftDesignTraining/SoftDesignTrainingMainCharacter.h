@@ -20,6 +20,9 @@ public:
     void MoveCameraRight(float value);
     void ZoomCamera(float value);
 
+    UPROPERTY(EditAnywhere, Category = "Movement|Jump")
+    UCurveFloat* JumpCurve;
+
 protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
@@ -45,4 +48,6 @@ protected:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
     float m_ZoomSpeed;
+
+    
 };
