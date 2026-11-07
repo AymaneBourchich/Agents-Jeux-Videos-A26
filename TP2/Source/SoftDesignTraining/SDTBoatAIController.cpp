@@ -11,6 +11,9 @@
 
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 
+#include "DrawDebugHelpers.h"
+#include "NavigationPath.h"
+
 void ASDTBoatAIController::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
@@ -35,6 +38,7 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 				UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
 				
 				m_BoatState = BoatState::GO_TO_START_BRIDGE;
+				m_ReachedTarget = false;
 			}
 
 			break;
@@ -92,6 +96,7 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 		case BoatState::GO_TO_END_BRIDGE:
 		{
 			// Nothing to do
+			m_ReachedTarget = false;
 			break;
 		}
 		case BoatState::WAIT_AT_END_BRIDGE:
@@ -120,6 +125,7 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 		case BoatState::GO_TO_DESPAWN:
 		{
 			// Nothing to do
+			m_ReachedTarget = false;
 			break;
 		}
 		case BoatState::DESPAWN:
@@ -152,6 +158,31 @@ void ASDTBoatAIController::ShowNavigationPath()
 	// Use the UPathFollowingComponent of the AIController to get the path
 	// This function is called while m_ReachedTarget is false 
 	// Check void ASDTBaseAIController::Tick for how it works.
+
+	UPathFollowingComponent* PathFollowingComp = GetPathFollowingComponent();
+	if (!PathFollowingComp)
+	{
+		return;
+	}
+
+	FNavPathSharedPtr CurrentPath = PathFollowingComp->GetPath();
+	if (!CurrentPath.IsValid())
+	{
+		return;
+	}
+
+	const TArray<FNavPathPoint>& points = CurrentPath->GetPathPoints();
+
+	// Draw navigation path.
+	for (int32 i = 0; i < points.Num(); ++i)
+	{
+		DrawDebugSphere(GetWorld(), points[i].Location, 15.f, 8, FColor::Green, false, 0.1f);
+	    
+		if (i < points.Num() - 1)
+		{
+			DrawDebugLine(GetWorld(), points[i].Location, points[i + 1].Location, FColor::Red, false, 0.1f, 0, 3.f);
+		}
+	}
 }
 
 BoatState ASDTBoatAIController::GetBoatState()
