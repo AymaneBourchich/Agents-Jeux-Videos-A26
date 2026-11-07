@@ -48,6 +48,7 @@ void ASDTBoatOperator::Tick(float DeltaTime)
 	{
 		m_BoatController->NotifyUnloadComplete();
 		ClearReservation();
+		this->Deactivate();
 	}
 }
 

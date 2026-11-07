@@ -9,6 +9,8 @@
 
 #include "SDTBoatOperator.h"
 
+#include "Blueprint/AIBlueprintHelperLibrary.h"
+
 void ASDTBoatAIController::Tick(float deltaTime)
 {
 	Super::Tick(deltaTime);
@@ -30,9 +32,9 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 			{
 				// TODO : Agents wants to move towards actor
 
-				m_BoatState = BoatState::GO_TO_START_BRIDGE;
-				// Call MoveToActor and MoveToLocation 
+				UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
 				
+				m_BoatState = BoatState::GO_TO_START_BRIDGE;
 			}
 
 			break;
@@ -68,10 +70,13 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 				if (boatOperator->IsAvailable())
 				{
 					boatOperator->Reserve(this);
+					boatOperator->Activate();
 
 					// TODO : we want to move the agent towards the DropLocation of the boatOperator 
 					// Check ASDTBoatOperator::GetDropLocation to get the location.
 					// Note that m_ReachedTarget should be set to FALSE if the move is valid!
+					UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, boatOperator->GetDropLocation());
+					m_ReachedTarget = false;
 
 					break;
 				}
@@ -106,6 +111,7 @@ void ASDTBoatAIController::GoToBestTarget(float deltaTime)
 				if (actor != nullptr)
 				{
 					// TODO : Agents wants to move towards actor
+					UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
 				}
 			}
 
@@ -136,6 +142,7 @@ void ASDTBoatAIController::NotifyUnloadComplete()
 	if (actor != nullptr)
 	{
 		// TODO : Agents wants to move towards actor
+		UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, actor->GetActorLocation());
 	}
 }
 
