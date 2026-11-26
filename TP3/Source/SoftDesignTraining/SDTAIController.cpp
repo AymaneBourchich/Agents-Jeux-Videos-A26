@@ -14,26 +14,27 @@
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer.SetDefaultSubobjectClass<USDTPathFollowingComponent>(TEXT("PathFollowingComponent")))
 {
-    m_PlayerInteractionBehavior = PlayerInteractionBehavior_Collect;
+    m_PlayerInteractionBehavior = PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+    
 }
 
 void ASDTAIController::GoToBestTarget(float deltaTime)
 {
     switch (m_PlayerInteractionBehavior)
     {
-    case PlayerInteractionBehavior_Collect:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
 
         MoveToRandomCollectible();
 
         break;
 
-    case PlayerInteractionBehavior_Chase:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
 
         MoveToPlayer();
 
         break;
 
-    case PlayerInteractionBehavior_Flee:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
 
         MoveToBestFleeLocation();
 
@@ -131,7 +132,7 @@ void ASDTAIController::OnPlayerInteractionNoLosDone()
     if (!AtJumpSegment)
     {
         AIStateInterrupted();
-        m_PlayerInteractionBehavior = PlayerInteractionBehavior_Collect;
+        m_PlayerInteractionBehavior = PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
     }
 }
 
@@ -266,13 +267,13 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 
     switch (m_PlayerInteractionBehavior)
     {
-    case PlayerInteractionBehavior_Chase:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
         debugString = "Chase";
         break;
-    case PlayerInteractionBehavior_Flee:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
         debugString = "Flee";
         break;
-    case PlayerInteractionBehavior_Collect:
+    case PlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
         debugString = "Collect";
         break;
     }
@@ -308,26 +309,26 @@ void ASDTAIController::AIStateInterrupted()
     m_ReachedTarget = true;
 }
 
-ASDTAIController::PlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior(const FHitResult& hit)
+PlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior(const FHitResult& hit)
 {
-    if (m_PlayerInteractionBehavior == PlayerInteractionBehavior_Collect)
+    if (m_PlayerInteractionBehavior == PlayerInteractionBehavior::PlayerInteractionBehavior_Collect)
     {
         if (!hit.GetComponent())
-            return PlayerInteractionBehavior_Collect;
+            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
         if (hit.GetComponent()->GetCollisionObjectType() != COLLISION_PLAYER)
-            return PlayerInteractionBehavior_Collect;
+            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
         if (!HasLoSOnHit(hit))
-            return PlayerInteractionBehavior_Collect;
+            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
-        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior_Flee : PlayerInteractionBehavior_Chase;
+        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior::PlayerInteractionBehavior_Flee : PlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
     }
     else
     {
         PlayerInteractionLoSUpdate();
 
-        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior_Flee : PlayerInteractionBehavior_Chase;
+        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior::PlayerInteractionBehavior_Flee : PlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
     }
 }
 

@@ -4,7 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "SDTBaseAIController.h"
+#include "PlayerInteraction.h"
 #include "SDTAIController.generated.h"
+
 
 /**
  * 
@@ -46,12 +48,12 @@ public:
 
 protected:
 
-    enum PlayerInteractionBehavior
+    /*enum PlayerInteractionBehavior
     {
         PlayerInteractionBehavior_Collect,
         PlayerInteractionBehavior_Chase,
         PlayerInteractionBehavior_Flee
-    };
+    };*/
 
     void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
     void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
