@@ -7,7 +7,9 @@
 #include "PlayerInteraction.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
+#include "SDTCollectible.h"
 #include "SDTAIController.generated.h"
+
 
 
 
@@ -76,6 +78,11 @@ public:
     virtual void UpdatePlayerInteraction(float deltaTime) override;
     void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
     void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
+
+    void AquireCollectibleTarget();
+    ASDTCollectible* CurrentTargetCollectible;
+
+    FVector GetCollectibleLocation();
 
 private:
     virtual void GoToBestTarget(float deltaTime) override;

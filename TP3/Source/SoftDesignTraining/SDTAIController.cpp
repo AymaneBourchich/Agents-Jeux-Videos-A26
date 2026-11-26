@@ -82,6 +82,44 @@ void ASDTAIController::MoveToRandomCollectible()
     }
 }
 
+void ASDTAIController::AquireCollectibleTarget()
+{
+    TArray<AActor*> foundCollectibles;
+    UGameplayStatics::GetAllActorsOfClass(GetWorld(),ASDTCollectible::StaticClass(),foundCollectibles);
+
+    while (foundCollectibles.Num() != 0)
+    {
+        int index = FMath::RandRange(0, foundCollectibles.Num() - 1);
+
+        ASDTCollectible* collectibleActor =
+            Cast<ASDTCollectible>(foundCollectibles[index]);
+
+        if (!collectibleActor)
+        {
+            foundCollectibles.RemoveAtSwap(index);
+            continue;
+        }
+
+        if (!collectibleActor->IsOnCooldown() &&
+            CurrentTargetCollectible != collectibleActor)
+        {
+            CurrentTargetCollectible = collectibleActor;
+            GetBlackboardComponent()->SetValueAsVector("CollectibleLocation", CurrentTargetCollectible->GetActorLocation());
+            return;
+        }
+
+        foundCollectibles.RemoveAtSwap(index);
+    }
+
+    CurrentTargetCollectible = nullptr;
+}
+
+FVector ASDTAIController::GetCollectibleLocation()
+{
+    AquireCollectibleTarget();
+    return CurrentTargetCollectible->GetActorLocation();
+}
+
 void ASDTAIController::MoveToPlayer()
 {
     ACharacter * playerCharacter = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0);
