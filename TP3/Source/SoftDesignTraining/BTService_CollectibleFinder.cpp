@@ -23,7 +23,7 @@ void UBTService_CollectibleFinder::TickNode(
     if (!Controller)
         return;
 
-    FVector CollectibleLocation = Controller->GetCollectibleLocation();
+    Controller->GetCollectibleLocation();
     //OwnerComp.GetBlackboardComponent()->SetValueAsVector("CollectibleLocation", CollectibleLocation);
 
 }

@@ -60,7 +60,7 @@ protected:
 
 
     
-    EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
+    
     bool HasLoSOnHit(const FHitResult& hit);
     
     void PlayerInteractionLoSUpdate();
@@ -73,6 +73,7 @@ public:
     void SetActorLocation(const FVector& targetLocation);
     void AIStateInterrupted();
     void MoveToRandomCollectible();
+    EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
     void MoveToPlayer();
     void MoveToBestFleeLocation();
     virtual void UpdatePlayerInteraction(float deltaTime) override;
@@ -81,8 +82,9 @@ public:
 
     void AquireCollectibleTarget();
     ASDTCollectible* CurrentTargetCollectible;
-
     FVector GetCollectibleLocation();
+
+    void GetPlayerLocation();
 
 private:
     virtual void GoToBestTarget(float deltaTime) override;

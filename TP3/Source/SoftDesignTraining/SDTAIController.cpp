@@ -26,6 +26,7 @@ void ASDTAIController::BeginPlay()
     Super::BeginPlay();
 
     RunBehaviorTree(BehaviorTreeAsset);
+    AquireCollectibleTarget();
  
 }
 
@@ -128,6 +129,15 @@ void ASDTAIController::MoveToPlayer()
 
     MoveToActor(playerCharacter, 0.5f, false, true, true, NULL, false);
     OnMoveToTarget();
+}
+
+void ASDTAIController::GetPlayerLocation()
+{
+    ACharacter* playerCharacter = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0);
+    if (!playerCharacter)
+        return;
+
+    GetBlackboardComponent()->SetValueAsObject("PlayerTarget", playerCharacter);
 }
 
 void ASDTAIController::PlayerInteractionLoSUpdate()

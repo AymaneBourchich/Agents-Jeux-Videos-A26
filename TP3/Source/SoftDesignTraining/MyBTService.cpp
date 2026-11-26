@@ -1,5 +1,6 @@
 #include "MyBTService.h"
 #include "SDTAIController.h"
+#include "PlayerInteraction.h"
 
 UMyBTService::UMyBTService()
 {
@@ -19,6 +20,7 @@ void UMyBTService::TickNode(
 
     if (!Controller)
         return;
+
 
     Controller->UpdatePlayerInteraction(DeltaSeconds);
     
