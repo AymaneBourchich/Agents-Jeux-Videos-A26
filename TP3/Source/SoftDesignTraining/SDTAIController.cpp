@@ -7,6 +7,8 @@
 #include "SDTPathFollowingComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "BehaviorTree/BlackboardComponent.h"
+#include "BehaviorTree/BehaviorTreeComponent.h"
 //#include "UnrealMathUtility.h"
 #include "SDTUtils.h"
 #include "EngineUtils.h"
@@ -14,27 +16,36 @@
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer.SetDefaultSubobjectClass<USDTPathFollowingComponent>(TEXT("PathFollowingComponent")))
 {
-    m_PlayerInteractionBehavior = PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+    m_PlayerInteractionBehavior = EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
     
+    
+}
+
+void ASDTAIController::BeginPlay()
+{
+    Super::BeginPlay();
+
+    RunBehaviorTree(BehaviorTreeAsset);
+ 
 }
 
 void ASDTAIController::GoToBestTarget(float deltaTime)
 {
     switch (m_PlayerInteractionBehavior)
     {
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
 
         MoveToRandomCollectible();
 
         break;
 
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
 
         MoveToPlayer();
 
         break;
 
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
 
         MoveToBestFleeLocation();
 
@@ -132,7 +143,8 @@ void ASDTAIController::OnPlayerInteractionNoLosDone()
     if (!AtJumpSegment)
     {
         AIStateInterrupted();
-        m_PlayerInteractionBehavior = PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+        m_PlayerInteractionBehavior = EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+        GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast<uint8>(m_PlayerInteractionBehavior));
     }
 }
 
@@ -267,13 +279,13 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 
     switch (m_PlayerInteractionBehavior)
     {
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase:
         debugString = "Chase";
         break;
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
         debugString = "Flee";
         break;
-    case PlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
+    case EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect:
         debugString = "Collect";
         break;
     }
@@ -309,26 +321,26 @@ void ASDTAIController::AIStateInterrupted()
     m_ReachedTarget = true;
 }
 
-PlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior(const FHitResult& hit)
+EPlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior(const FHitResult& hit)
 {
-    if (m_PlayerInteractionBehavior == PlayerInteractionBehavior::PlayerInteractionBehavior_Collect)
+    if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect)
     {
         if (!hit.GetComponent())
-            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+            return EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
         if (hit.GetComponent()->GetCollisionObjectType() != COLLISION_PLAYER)
-            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+            return EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
         if (!HasLoSOnHit(hit))
-            return PlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+            return EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 
-        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior::PlayerInteractionBehavior_Flee : PlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
+        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee : EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
     }
     else
     {
         PlayerInteractionLoSUpdate();
 
-        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? PlayerInteractionBehavior::PlayerInteractionBehavior_Flee : PlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
+        return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee : EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
     }
 }
 
@@ -354,11 +366,12 @@ void ASDTAIController::GetHightestPriorityDetectionHit(const TArray<FHitResult>&
 
 void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime)
 {
-    PlayerInteractionBehavior currentBehavior = GetCurrentPlayerInteractionBehavior(detectionHit);
+    EPlayerInteractionBehavior currentBehavior = GetCurrentPlayerInteractionBehavior(detectionHit);
 
     if (currentBehavior != m_PlayerInteractionBehavior)
     {
         m_PlayerInteractionBehavior = currentBehavior;
+        GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast<uint8>(m_PlayerInteractionBehavior));
         AIStateInterrupted();
     }
 }

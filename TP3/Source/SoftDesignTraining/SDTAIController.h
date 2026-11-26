@@ -5,7 +5,10 @@
 #include "CoreMinimal.h"
 #include "SDTBaseAIController.h"
 #include "PlayerInteraction.h"
+#include "BehaviorTree/BlackboardComponent.h"
+#include "BehaviorTree/BehaviorTreeComponent.h"
 #include "SDTAIController.generated.h"
+
 
 
 /**
@@ -18,6 +21,11 @@ class SOFTDESIGNTRAINING_API ASDTAIController : public ASDTBaseAIController
 
 public:
     ASDTAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
+    UPROPERTY(EditDefaultsOnly, Category = AI)
+    UBehaviorTree* BehaviorTreeAsset;
+
+
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
     float m_DetectionCapsuleHalfLength = 500.f;
@@ -48,16 +56,9 @@ public:
 
 protected:
 
-    /*enum PlayerInteractionBehavior
-    {
-        PlayerInteractionBehavior_Collect,
-        PlayerInteractionBehavior_Chase,
-        PlayerInteractionBehavior_Flee
-    };*/
 
-    void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
-    void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
-    PlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
+    
+    EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
     bool HasLoSOnHit(const FHitResult& hit);
     
     void PlayerInteractionLoSUpdate();
@@ -72,16 +73,19 @@ public:
     void MoveToRandomCollectible();
     void MoveToPlayer();
     void MoveToBestFleeLocation();
+    virtual void UpdatePlayerInteraction(float deltaTime) override;
+    void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
+    void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 
 private:
     virtual void GoToBestTarget(float deltaTime) override;
-    virtual void UpdatePlayerInteraction(float deltaTime) override;
     virtual void ShowNavigationPath() override;
+    virtual void BeginPlay() override;
 
 
 protected:
     FVector m_JumpTarget;
     FRotator m_ObstacleAvoidanceRotation;
     FTimerHandle m_PlayerInteractionNoLosTimer;
-    PlayerInteractionBehavior m_PlayerInteractionBehavior;
+    EPlayerInteractionBehavior m_PlayerInteractionBehavior;
 };
