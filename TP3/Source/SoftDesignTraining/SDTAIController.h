@@ -75,7 +75,7 @@ public:
     void MoveToRandomCollectible();
     EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
     void MoveToPlayer();
-    void MoveToBestFleeLocation();
+    void FindBestFleeLocation();
     virtual void UpdatePlayerInteraction(float deltaTime) override;
     void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
     void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);

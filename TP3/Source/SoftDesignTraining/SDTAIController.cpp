@@ -48,7 +48,7 @@ void ASDTAIController::GoToBestTarget(float deltaTime)
 
     case EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee:
 
-        MoveToBestFleeLocation();
+        FindBestFleeLocation();
 
         break;
     }
@@ -196,7 +196,7 @@ void ASDTAIController::OnPlayerInteractionNoLosDone()
     }
 }
 
-void ASDTAIController::MoveToBestFleeLocation()
+void ASDTAIController::FindBestFleeLocation()
 {
     float bestLocationScore = 0.f;
     ASDTFleeLocation* bestFleeLocation = nullptr;
@@ -231,10 +231,13 @@ void ASDTAIController::MoveToBestFleeLocation()
         }
     }
 
+    
     if (bestFleeLocation)
     {
-        MoveToLocation(bestFleeLocation->GetActorLocation(), 0.5f, false, true, false, false, NULL, false);
-        OnMoveToTarget();
+        /*MoveToLocation(bestFleeLocation->GetActorLocation(), 0.5f, false, true, false, false, NULL, false);
+        OnMoveToTarget();*/
+        GetBlackboardComponent()->SetValueAsVector("FleeLocation", bestFleeLocation->GetActorLocation());
+
     }
 }
 

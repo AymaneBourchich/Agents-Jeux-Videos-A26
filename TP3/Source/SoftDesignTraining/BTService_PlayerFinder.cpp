@@ -14,7 +14,6 @@ void UBTService_PlayerFinder::TickNode(
     uint8* NodeMemory,
     float DeltaSeconds)
 {
-    UE_LOG(LogTemp, Warning, TEXT("PLAYER FINDER SERVICE TICKING"));
     Super::TickNode(OwnerComp, NodeMemory, DeltaSeconds);
 
     ASDTAIController* Controller =
