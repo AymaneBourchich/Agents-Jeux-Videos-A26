@@ -2,11 +2,11 @@
 
 #pragma once
 
-#include "CoreMinimal.h"
-#include "SDTBaseAIController.h"
-#include "PlayerInteraction.h"
-#include "BehaviorTree/BlackboardComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
+#include "BehaviorTree/BlackboardComponent.h"
+#include "CoreMinimal.h"
+#include "PlayerInteraction.h"
+#include "SDTBaseAIController.h"
 #include "SDTCollectible.h"
 #include "SDTAIController.generated.h"
 
@@ -14,87 +14,75 @@
 
 
 /**
- * 
+ *
  */
 UCLASS(ClassGroup = AI, config = Game)
-class SOFTDESIGNTRAINING_API ASDTAIController : public ASDTBaseAIController
+class SOFTDESIGNTRAINING_API ASDTAIController: public ASDTBaseAIController
 {
 	GENERATED_BODY()
 
 public:
-    ASDTAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+	ASDTAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
-    UPROPERTY(EditDefaultsOnly, Category = AI)
-    UBehaviorTree* BehaviorTreeAsset;
+	UPROPERTY(EditDefaultsOnly, Category = AI)
+	UBehaviorTree* BehaviorTreeAsset;
 
 
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float m_DetectionCapsuleHalfLength = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float m_DetectionCapsuleHalfLength = 500.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float m_DetectionCapsuleRadius = 250.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float m_DetectionCapsuleRadius = 250.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float m_DetectionCapsuleForwardStartingOffset = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float m_DetectionCapsuleForwardStartingOffset = 100.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    UCurveFloat* JumpCurve;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	UCurveFloat* JumpCurve;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float JumpApexHeight = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float JumpApexHeight = 300.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float JumpSpeed = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float JumpSpeed = 1.f;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
-    bool AtJumpSegment = false;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
+	bool AtJumpSegment = false;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
-    bool InAir = false;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
+	bool InAir = false;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
-    bool Landing = false;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
+	bool Landing = false;
 
 protected:
-
-
-    
-    
-    bool HasLoSOnHit(const FHitResult& hit);
-    
-    void PlayerInteractionLoSUpdate();
-    void OnPlayerInteractionNoLosDone();
-    void OnMoveToTarget();
+	bool HasLoSOnHit(const FHitResult& hit);
+	void PlayerInteractionLoSUpdate();
+	void OnPlayerInteractionNoLosDone();
 
 public:
-    virtual void OnMoveCompleted(FAIRequestID RequestID, const FPathFollowingResult& Result) override;
-    void RotateTowards(const FVector& targetLocation);
-    void SetActorLocation(const FVector& targetLocation);
-    void AIStateInterrupted();
-    void MoveToRandomCollectible();
-    EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
-    void MoveToPlayer();
-    void FindBestFleeLocation();
-    virtual void UpdatePlayerInteraction(float deltaTime) override;
-    void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
-    void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
+	void UpdatePlayerInteraction(float deltaTime) override;
+	void UpdateCollectibleLocation();
+	void UpdatePlayerTarget();
+	void UpdateFleeLocation();
 
-    void AquireCollectibleTarget();
-    ASDTCollectible* CurrentTargetCollectible;
-    FVector GetCollectibleLocation();
 
-    void GetPlayerLocation();
+	void AIStateInterrupted();
+
 
 private:
-    virtual void GoToBestTarget(float deltaTime) override;
-    virtual void ShowNavigationPath() override;
-    virtual void BeginPlay() override;
+	virtual void BeginPlay() override;
+	virtual void ShowNavigationPath() override;
+	EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
+	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
+	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 
 
 protected:
-    FVector m_JumpTarget;
-    FRotator m_ObstacleAvoidanceRotation;
-    FTimerHandle m_PlayerInteractionNoLosTimer;
-    EPlayerInteractionBehavior m_PlayerInteractionBehavior;
+	FVector m_JumpTarget;
+	FRotator m_ObstacleAvoidanceRotation;
+	FTimerHandle m_PlayerInteractionNoLosTimer;
+	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
+	ASDTCollectible* CurrentTargetCollectible;
 };

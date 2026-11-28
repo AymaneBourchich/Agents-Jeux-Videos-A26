@@ -7,20 +7,16 @@
 #include "BTService_FleeFinder.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API UBTService_FleeFinder : public UBTService
+class SOFTDESIGNTRAINING_API UBTService_FleeFinder: public UBTService
 {
 	GENERATED_BODY()
-	
+
 public:
-    UBTService_FleeFinder();
+	UBTService_FleeFinder();
 
 protected:
-    virtual void TickNode(
-        UBehaviorTreeComponent& OwnerComp,
-        uint8* NodeMemory,
-        float DeltaSeconds
-    ) override;
+	virtual void TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds) override;
 };

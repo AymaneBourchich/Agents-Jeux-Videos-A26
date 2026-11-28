@@ -7,19 +7,15 @@
 #include "BTService_PlayerFinder.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API UBTService_PlayerFinder : public UBTService
+class SOFTDESIGNTRAINING_API UBTService_PlayerFinder: public UBTService
 {
 	GENERATED_BODY()
 public:
-    UBTService_PlayerFinder();
+	UBTService_PlayerFinder();
 
 protected:
-    virtual void TickNode(
-        UBehaviorTreeComponent& OwnerComp,
-        uint8* NodeMemory,
-        float DeltaSeconds
-    ) override;
+	virtual void TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds) override;
 };
