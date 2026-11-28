@@ -1,14 +1,15 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
+#include "SDTAIController.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Kismet/KismetMathLibrary.h"
-#include "SDTAIController.h"
 #include "SDTCollectible.h"
 #include "SDTFleeLocation.h"
 #include "SDTPathFollowingComponent.h"
 #include "SoftDesignTraining.h"
+#include "PursuitGroupSubsystem.h"
 //#include "UnrealMathUtility.h"
 #include "SDTUtils.h"
 #include "EngineUtils.h"
@@ -317,5 +318,25 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 		m_PlayerInteractionBehavior = currentBehavior;
 		GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast< uint8 >(m_PlayerInteractionBehavior));
 		AIStateInterrupted();
+
+		if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
+		{
+			UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>();
+			if (Group) Group->AddAgent(this);
+		}
+
+		if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
+		{
+			UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>();
+			if (Group) Group->DissolveGroup();
+		}
 	}
+}
+
+void ASDTAIController::DrawPursuitIndicator()
+{
+	APawn* ControlledPawn = GetPawn();
+	if (!ControlledPawn) return;
+
+	DrawDebugString(GetWorld(), ControlledPawn->GetActorLocation() + FVector(0, 0, 120), TEXT("PURSUIT GROUP"), nullptr, FColor::Red, 0.0f, true);
 }

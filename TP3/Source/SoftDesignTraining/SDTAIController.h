@@ -67,6 +67,8 @@ public:
 	void UpdatePlayerTarget();
 	void UpdateFleeLocation();
 
+	void DrawPursuitIndicator();
+
 
 	void AIStateInterrupted();
 
