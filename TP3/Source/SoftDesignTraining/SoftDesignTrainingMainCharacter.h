@@ -20,6 +20,8 @@ public:
 
     bool IsPoweredUp() { return m_IsPoweredUp; }
 
+    virtual void Die() override;
+
 protected:
     virtual void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult) override;
 

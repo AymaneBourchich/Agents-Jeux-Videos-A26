@@ -72,6 +72,9 @@ public:
 
 	void AIStateInterrupted();
 
+	bool HasLoSOnPlayer() const { return m_bHasLoSOnPlayer; }
+	void ResetToCollect();
+
 
 private:
 	virtual void BeginPlay() override;
@@ -87,4 +90,6 @@ protected:
 	FTimerHandle m_PlayerInteractionNoLosTimer;
 	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
 	ASDTCollectible* CurrentTargetCollectible;
+
+	bool m_bHasLoSOnPlayer = false;
 };

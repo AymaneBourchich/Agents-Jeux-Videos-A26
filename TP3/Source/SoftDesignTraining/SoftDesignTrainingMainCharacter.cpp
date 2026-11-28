@@ -6,6 +6,8 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
+#include "PursuitGroupSubsystem.h"
+
 ASoftDesignTrainingMainCharacter::ASoftDesignTrainingMainCharacter()
 {
     m_IsPoweredUp = false;
@@ -26,22 +28,38 @@ ASoftDesignTrainingMainCharacter::ASoftDesignTrainingMainCharacter()
 
 void ASoftDesignTrainingMainCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-    Super::OnBeginOverlap(OverlappedComponent, OtherActor, OtherComponent, OtherBodyIndex, bFromSweep, SweepResult);
+	Super::OnBeginOverlap(OverlappedComponent, OtherActor, OtherComponent, OtherBodyIndex, bFromSweep, SweepResult);
 
-    if (ASoftDesignTrainingCharacter* character = Cast<ASoftDesignTrainingCharacter>(OtherActor))
-    {
-        if (!IsPoweredUp())
-            SetActorLocation(m_StartingPosition);
-    }
+	if (ASoftDesignTrainingCharacter* character = Cast<ASoftDesignTrainingCharacter>(OtherActor))
+	{
+		if (!IsPoweredUp())
+		{
+			Die();
+		}
+	}
+}
+
+void ASoftDesignTrainingMainCharacter::Die()
+{
+	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())
+	{
+		Group->DissolveGroup();
+	}
+
+	Super::Die();
 }
 
 void ASoftDesignTrainingMainCharacter::OnCollectPowerUp()
 {
-    m_IsPoweredUp = true;
+	m_IsPoweredUp = true;
 
-    GetMesh()->SetMaterial(0, m_PoweredUpMaterial);
+	GetMesh()->SetMaterial(0, m_PoweredUpMaterial);
+	GetWorld()->GetTimerManager().SetTimer(m_PowerUpTimer, this, &ASoftDesignTrainingMainCharacter::OnPowerUpDone, m_PowerUpDuration, false);
 
-    GetWorld()->GetTimerManager().SetTimer(m_PowerUpTimer, this, &ASoftDesignTrainingMainCharacter::OnPowerUpDone, m_PowerUpDuration, false);
+	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())
+	{
+		Group->DissolveGroup();
+	}
 }
 
 void ASoftDesignTrainingMainCharacter::OnPowerUpDone()
