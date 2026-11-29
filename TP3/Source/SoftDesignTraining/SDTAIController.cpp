@@ -84,6 +84,9 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 
 void ASDTAIController::UpdateCollectibleLocation()
 {
+	if (AtJumpSegment)
+		return;
+
 	TArray<AActor*> foundCollectibles;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ASDTCollectible::StaticClass(), foundCollectibles);
 
@@ -106,19 +109,49 @@ void ASDTAIController::UpdateCollectibleLocation()
 	GetBlackboardComponent()->ClearValue("CollectibleLocation");
 }
 
-
-
 void ASDTAIController::UpdatePlayerTarget()
 {
-	ACharacter* playerCharacter = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0);
-	if (!playerCharacter)
+	if (AtJumpSegment)
 		return;
 
-	GetBlackboardComponent()->SetValueAsObject("PlayerTarget", playerCharacter);
+	FVector NewTarget = FVector::ZeroVector;
+
+	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())
+	{
+		if (Group->IsAgentInGroup(this))
+		{
+			NewTarget = Group->GetAssignedPursuitLocation(this);
+		}
+	}
+
+	if (NewTarget.IsZero())
+	{
+		if (ACharacter* playerCharacter = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0))
+		{
+			NewTarget = playerCharacter->GetActorLocation();
+		}
+		else
+		{
+			return;
+		}
+	}
+
+	UBlackboardComponent* BB = GetBlackboardComponent();
+	const FVector CurrentTarget = BB->GetValueAsVector("PlayerTarget");
+
+	// Only trigger a MoveTo repath if the target shifted significantly or the agent stopped moving
+	const bool bIsIdle = (GetMoveStatus() == EPathFollowingStatus::Idle);
+	if (bIsIdle || FVector::DistSquared2D(CurrentTarget, NewTarget) > FMath::Square(175.f))
+	{
+		BB->SetValueAsVector("PlayerTarget", NewTarget);
+	}
 }
 
 void ASDTAIController::UpdateFleeLocation()
 {
+	if (AtJumpSegment)
+		return;
+
 	float bestLocationScore = 0.f;
 	ASDTFleeLocation* bestFleeLocation = nullptr;
 
@@ -152,10 +185,15 @@ void ASDTAIController::UpdateFleeLocation()
 		}
 	}
 
-	if (bestFleeLocation)
-	{
-		GetBlackboardComponent()->SetValueAsVector("FleeLocation", bestFleeLocation->GetActorLocation());
+	if (!bestFleeLocation)
+		return;
 
+	UBlackboardComponent* BB = GetBlackboardComponent();
+	const FVector CurrentTarget = BB->GetValueAsVector("FleeLocation");
+	const bool bIsIdle = (GetMoveStatus() == EPathFollowingStatus::Idle);
+	if (bIsIdle || FVector::DistSquared2D(CurrentTarget, bestFleeLocation->GetActorLocation()) > FMath::Square(175.f))
+	{
+		BB->SetValueAsVector("FleeLocation", bestFleeLocation->GetActorLocation());
 	}
 }
 

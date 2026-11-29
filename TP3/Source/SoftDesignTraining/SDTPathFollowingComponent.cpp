@@ -82,7 +82,7 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
     {
         CurrentMoveInput = (CurrentTarget - CurrentLocation).GetSafeNormal();
 
-        if (MoveSegmentStartIndex >= DecelerationSegmentIndex)
+        /*if (MoveSegmentStartIndex >= DecelerationSegmentIndex)
         {
             const FVector PathEnd = Path->GetEndLocation();
             const float DistToEndSq = FVector::DistSquared(CurrentLocation, PathEnd);
@@ -94,7 +94,7 @@ void USDTPathFollowingComponent::FollowPathSegment(float DeltaTime)
                 const float SpeedPct = FMath::Clamp(FMath::Sqrt(DistToEndSq) / CachedBrakingDistance, 0.0f, 1.0f);
                 CurrentMoveInput *= SpeedPct;
             }
-        }
+        }*/
 
         PostProcessMove.ExecuteIfBound(this, CurrentMoveInput);
         NavMovementInterface->RequestPathMove(CurrentMoveInput);
@@ -166,3 +166,27 @@ void USDTPathFollowingComponent::SetMoveSegment(int32 SegmentStartIndex)
     }
 }
 
+void USDTPathFollowingComponent::OnPathFinished(const FPathFollowingResult& Result)
+{
+    if (ASDTAIController* controller = Cast<ASDTAIController>(GetOwner()))
+    {
+        if (controller->AtJumpSegment || controller->InAir)
+        {
+            controller->AtJumpSegment = false;
+            controller->InAir = false;
+            controller->Landing = false;
+
+            if (ACharacter* character = Cast<ACharacter>(controller->GetPawn()))
+            {
+                character->bUseControllerRotationYaw = false;
+                if (UCharacterMovementComponent* charMoveComp = Cast<UCharacterMovementComponent>(character->GetMovementComponent()))
+                {
+                    charMoveComp->bOrientRotationToMovement = true;
+                    charMoveComp->SetMovementMode(MOVE_Walking);
+                }
+            }
+        }
+    }
+
+    Super::OnPathFinished(Result);
+}

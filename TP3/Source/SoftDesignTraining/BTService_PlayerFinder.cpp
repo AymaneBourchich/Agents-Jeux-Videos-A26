@@ -6,7 +6,7 @@
 UBTService_PlayerFinder::UBTService_PlayerFinder()
 {
 	NodeName = TEXT("Update Player Location");
-	Interval = 2.5f;
+	Interval = 0.2f;
 }
 
 void UBTService_PlayerFinder::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)

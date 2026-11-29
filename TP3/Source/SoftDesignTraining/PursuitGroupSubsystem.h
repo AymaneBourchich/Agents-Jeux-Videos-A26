@@ -21,13 +21,31 @@ public:
 	void DissolveGroup();
 	bool IsAgentInGroup(const ASDTAIController* Controller) const;
 
+	/** Returns the assigned flanking/interception location for a chasing agent. */
+	FVector GetAssignedPursuitLocation(const ASDTAIController* Controller) const;
+	FVector GetSharedLKP() const { return SharedLKP; }
+
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
 private:
-	void UpdateGroupLineOfSight(float DeltaTime);
+	void UpdateGroupLineOfSightAndLKP(float DeltaTime);
+	void ComputeAndAssignFlankingTargets();
+	void DrawGroupDebug() const;
 
 	TSet<TObjectPtr<ASDTAIController>> PursuitGroup;
+	TMap<TObjectPtr<ASDTAIController>, FVector> AssignedTargets;
+
+	FVector SharedLKP = FVector::ZeroVector;
+	FVector SharedPlayerVelocity = FVector::ZeroVector;
+	bool bHasValidLKP = false;
+
 	float TimeSinceLastGroupLoS = 0.f;
-	static constexpr float GroupNoLoSTimeout = 1.f;
+	float TimeSinceLastTargetUpdate = 0.f;
+
+	static constexpr float GroupNoLoSTimeout = 2.f;
+	static constexpr float TargetUpdateInterval = 0.2f;     // Recompute flanking slots 5 times/sec
+	static constexpr float FlankSearchRadius = 550.f;       // Corridor probe distance (cm)
+	static constexpr float MinValidCorridorDepth = 180.f;   // Ignore rays that hit an immediate wall
+	static constexpr float CaptureCollapseDistance = 350.f; // Collapse onto LKP when close enough to catch
 };

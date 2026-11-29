@@ -20,4 +20,5 @@ public:
 
     virtual void FollowPathSegment(float DeltaTime) override;
     virtual void SetMoveSegment(int32 SegmentStartIndex) override;
+    virtual void OnPathFinished(const FPathFollowingResult& Result) override;
 };
