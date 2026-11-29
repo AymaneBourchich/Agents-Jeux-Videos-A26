@@ -41,14 +41,14 @@ private:
 	bool bHasValidLKP = false;
 
 	FVector LastValidForwardDir = FVector::ForwardVector;
-	float CurrentFlankRadius = 550.f;
 
 	float TimeSinceLastGroupLoS = 0.f;
 	float TimeSinceLastTargetUpdate = 0.f;
 
 	static constexpr float GroupNoLoSTimeout = 2.f;
-	static constexpr float TargetUpdateInterval = 0.4f;     // Recompute flanking slots
-	static constexpr float FlankSearchRadius = 550.f;       // Corridor probe distance (cm)
-	static constexpr float MinValidCorridorDepth = 180.f;   // Ignore rays that hit an immediate wall
-	static constexpr float CaptureCollapseDistance = 350.f; // Collapse onto LKP when close enough to catch
+	static constexpr float TargetUpdateInterval = 0.4f;      // Recompute flanking slots
+	static constexpr float FlankSearchRadius = 550.f;        // Outer ring max distance (cm)
+	static constexpr float InnerRingRadius = 240.f;          // Inner ring distance (cm)
+	static constexpr float MinValidCorridorDepth = 140.f;    // Minimum distance from LKP to place a point
+	static constexpr float MinPointSpacing = 120.f;          // Prevent two points from overlapping
 };

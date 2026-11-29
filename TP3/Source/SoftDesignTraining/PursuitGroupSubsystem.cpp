@@ -81,7 +81,6 @@ void UPursuitGroupSubsystem::DissolveGroup()
 	TimeSinceLastGroupLoS = 0.f;
 	TimeSinceLastTargetUpdate = 0.f;
 	bHasValidLKP = false;
-	CurrentFlankRadius = FlankSearchRadius;
 
 	for (ASDTAIController* Controller : Members)
 	{
@@ -130,12 +129,6 @@ void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
 		if (SharedPlayerVelocity.Size2D() > 50.f)
 		{
 			LastValidForwardDir = SharedPlayerVelocity.GetSafeNormal2D();
-			CurrentFlankRadius = FMath::FInterpTo(CurrentFlankRadius, FlankSearchRadius, DeltaTime, 2.f);
-		}
-		else
-		{
-			// Player stopped moving: tighten the encirclement net
-			CurrentFlankRadius = FMath::Max(0.f, CurrentFlankRadius - 350.f * DeltaTime);
 		}
 	}
 	else
@@ -176,150 +169,132 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 	}
 
 	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	TArray<ASDTAIController*> Agents;
+	TArray<ASDTAIController*> UnassignedAgents;
 	for (ASDTAIController* Controller : PursuitGroup)
 	{
 		if (IsValid(Controller) && Controller->GetPawn())
 		{
-			Agents.Add(Controller);
+			UnassignedAgents.Add(Controller);
 		}
 	}
 
-	if (Agents.IsEmpty())
+	if (UnassignedAgents.IsEmpty())
 	{
 		return;
-	}
-
-	int32 ClosestIdx = 0;
-	float ClosestDistSq = FVector::DistSquared(Agents[0]->GetPawn()->GetActorLocation(), SharedLKP);
-	for (int32 i = 1; i < Agents.Num(); ++i)
-	{
-		float DistSq = FVector::DistSquared(Agents[i]->GetPawn()->GetActorLocation(), SharedLKP);
-		if (DistSq < ClosestDistSq)
-		{
-			ClosestDistSq = DistSq;
-			ClosestIdx = i;
-		}
 	}
 
 	AssignedTargets.Empty();
-	AssignedTargets.Add(Agents[ClosestIdx], SharedLKP);
-	Agents.RemoveAtSwap(ClosestIdx);
 
-	if (Agents.IsEmpty() || !NavSys)
+	if (!NavSys)
 	{
-		for (ASDTAIController* Remaining : Agents)
+		for (ASDTAIController* Agent : UnassignedAgents)
 		{
-			AssignedTargets.Add(Remaining, SharedLKP);
+			AssignedTargets.Add(Agent, SharedLKP);
 		}
 		return;
 	}
 
-	FVector ForwardDir = LastValidForwardDir;
-	if (ForwardDir.IsNearlyZero())
-	{
-		ForwardDir = (SharedLKP - Agents[0]->GetPawn()->GetActorLocation()).GetSafeNormal2D();
-		if (ForwardDir.IsNearlyZero())
-		{
-			ForwardDir = FVector::ForwardVector;
-		}
-	}
-
-	if (CurrentFlankRadius < MinValidCorridorDepth)
-	{
-		for (ASDTAIController* Remaining : Agents)
-		{
-			AssignedTargets.Add(Remaining, SharedLKP);
-		}
-		return;
-	}
-
-	struct FFlankCandidate
+	// 1. Build candidate points: Slot 0 is always SharedLKP (only the single closest agent gets this)
+	struct FFlankPoint
 	{
 		FVector Location;
-		float Score;
+		float PriorityCost; // Lower = more important (closer to player)
 	};
 
-	TArray<FFlankCandidate> Candidates;
-	constexpr int32 NumRays = 8;
+	TArray<FFlankPoint> CandidatePoints;
+	CandidatePoints.Add({ SharedLKP, 0.f });
+
+	const FVector ForwardDir = LastValidForwardDir.IsNearlyZero() ? FVector::ForwardVector : LastValidForwardDir;
+	constexpr int32 NumRays = 16;
+	const float MinSpacingSq = FMath::Square(MinPointSpacing);
+
+	auto TryAddPoint = [&](const FVector& Point, float ForwardAlignment)
+		{
+			for (const FFlankPoint& Existing : CandidatePoints)
+			{
+				if (FVector::DistSquared2D(Existing.Location, Point) < MinSpacingSq)
+				{
+					return;
+				}
+			}
+
+			// Closest points to the player are highest priority; small forward bonus favors blocking escape direction
+			const float DistToLKP = FVector::Dist2D(SharedLKP, Point);
+			const float PriorityCost = DistToLKP - (ForwardAlignment * 60.f);
+			CandidatePoints.Add({ Point, PriorityCost });
+		};
 
 	for (int32 i = 0; i < NumRays; ++i)
 	{
-
-		float AngleDeg = i * (360.f / NumRays);
-		FVector RayDir = ForwardDir.RotateAngleAxis(AngleDeg, FVector::UpVector);
-		FVector DesiredEnd = SharedLKP + RayDir * CurrentFlankRadius;
+		const float AngleDeg = i * (360.f / NumRays);
+		const FVector RayDir = ForwardDir.RotateAngleAxis(AngleDeg, FVector::UpVector);
+		const FVector DesiredEnd = SharedLKP + RayDir * FlankSearchRadius;
 		FVector HitLocation = DesiredEnd;
 
-		// NavigationRaycast stops before walls/voids
-		bool bHitWall = NavSys->NavigationRaycast(GetWorld(), SharedLKP, DesiredEnd, HitLocation);
-		FVector ValidPoint = bHitWall ? (HitLocation - RayDir * 60.f) : DesiredEnd;
+		const bool bHitWall = NavSys->NavigationRaycast(GetWorld(), SharedLKP, DesiredEnd, HitLocation);
+		const FVector MaxValidPoint = bHitWall ? (HitLocation - RayDir * 55.f) : DesiredEnd;
+		const float OpenDepth = FVector::Dist2D(SharedLKP, MaxValidPoint);
 
-		float OpenDepth = FVector::Dist2D(SharedLKP, ValidPoint);
 		if (OpenDepth < MinValidCorridorDepth)
 		{
-			continue; // Skip blocked wall faces
-		}
-
-		// Favor corridors ahead of the player's movement vector
-		float ForwardAlignment = FVector::DotProduct(RayDir, ForwardDir);
-		float Score = OpenDepth + (ForwardAlignment * 300.f);
-		Candidates.Add({ ValidPoint, Score });
-	}
-
-	Candidates.Sort([](const FFlankCandidate& A, const FFlankCandidate& B)
-		{
-			return A.Score > B.Score;
-		});
-
-	if (Candidates.Num() > Agents.Num())
-	{
-		Candidates.SetNum(Agents.Num());
-	}
-
-	TArray<bool> SlotTaken;
-	SlotTaken.Init(false, Candidates.Num());
-
-	for (ASDTAIController* Agent : Agents)
-	{
-		FVector AgentLoc = Agent->GetPawn()->GetActorLocation();
-		float DistToLKP = FVector::Dist2D(AgentLoc, SharedLKP);
-
-		// Collapse directly onto LKP if already close enough to capture or if no open flanks remain
-		if (DistToLKP <= CaptureCollapseDistance || Candidates.IsEmpty())
-		{
-			AssignedTargets.Add(Agent, SharedLKP);
 			continue;
 		}
 
-		int32 BestSlot = -1;
-		float BestDistSq = FLT_MAX;
+		const float ForwardAlignment = FVector::DotProduct(RayDir, ForwardDir);
 
-		for (int32 s = 0; s < Candidates.Num(); ++s)
+		// Inner ring point (closer to the player)
+		const float InnerDist = FMath::Min(InnerRingRadius, OpenDepth);
+		if (InnerDist >= MinValidCorridorDepth)
 		{
-			if (SlotTaken[s])
+			TryAddPoint(SharedLKP + RayDir * InnerDist, ForwardAlignment);
+		}
+
+		// Outer ring point (further down the corridor)
+		if (OpenDepth > InnerRingRadius + MinPointSpacing)
+		{
+			TryAddPoint(MaxValidPoint, ForwardAlignment);
+		}
+	}
+
+	// 2. Sort candidate points from most important (closest to player) to least important
+	CandidatePoints.Sort([](const FFlankPoint& A, const FFlankPoint& B)
+		{
+			return A.PriorityCost < B.PriorityCost;
+		});
+
+	// 3. Fill points in priority order, always assigning the closest available agent
+	for (const FFlankPoint& Point : CandidatePoints)
+	{
+		if (UnassignedAgents.IsEmpty())
+		{
+			break;
+		}
+
+		int32 ClosestAgentIdx = -1;
+		float ClosestDistSq = FLT_MAX;
+
+		for (int32 i = 0; i < UnassignedAgents.Num(); ++i)
+		{
+			const float DistSq = FVector::DistSquared2D(UnassignedAgents[i]->GetPawn()->GetActorLocation(), Point.Location);
+			if (DistSq < ClosestDistSq)
 			{
-				continue;
-			}
-
-			float DistSq = FVector::DistSquared2D(AgentLoc, Candidates[s].Location);
-			if (DistSq < BestDistSq)
-			{
-				BestDistSq = DistSq;
-				BestSlot = s;
+				ClosestDistSq = DistSq;
+				ClosestAgentIdx = i;
 			}
 		}
 
-		if (BestSlot != -1)
+		if (ClosestAgentIdx != -1)
 		{
-			SlotTaken[BestSlot] = true;
-			const FVector TargetLoc = (BestDistSq < FMath::Square(160.f)) ? SharedLKP : Candidates[BestSlot].Location;
-			AssignedTargets.Add(Agent, TargetLoc);
+			ASDTAIController* ChosenAgent = UnassignedAgents[ClosestAgentIdx];
+			UnassignedAgents.RemoveAtSwap(ClosestAgentIdx);
+			AssignedTargets.Add(ChosenAgent, Point.Location);
 		}
-		else
-		{
-			AssignedTargets.Add(Agent, SharedLKP);
-		}
+	}
+
+	// Overflow fallback if there are more agents than valid points
+	for (ASDTAIController* RemainingAgent : UnassignedAgents)
+	{
+		AssignedTargets.Add(RemainingAgent, SharedLKP);
 	}
 }
 
@@ -341,8 +316,8 @@ void UPursuitGroupSubsystem::DrawGroupDebug() const
 
 		if (const FVector* TargetLoc = AssignedTargets.Find(Controller))
 		{
-			DrawDebugSphere(GetWorld(), *TargetLoc + FVector(0.f, 0.f, 25.f), 20.f, 8, FColor::Cyan, false, 0.f);
-			DrawDebugLine(GetWorld(), Controller->GetPawn()->GetActorLocation(), *TargetLoc, FColor::Cyan, false, 0.f, 0, 1.5f);
+			//DrawDebugSphere(GetWorld(), *TargetLoc + FVector(0.f, 0.f, 25.f), 20.f, 8, FColor::Cyan, false, 0.f);
+			//DrawDebugLine(GetWorld(), Controller->GetPawn()->GetActorLocation(), *TargetLoc, FColor::Cyan, false, 0.f, 0, 1.5f);
 		}
 	}
 }
