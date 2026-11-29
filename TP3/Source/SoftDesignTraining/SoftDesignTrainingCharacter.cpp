@@ -48,10 +48,17 @@ void ASoftDesignTrainingCharacter::OnBeginOverlap(UPrimitiveComponent* Overlappe
 void ASoftDesignTrainingCharacter::Die()
 {
     SetActorLocation(m_StartingPosition);
-    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+
+    if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+    {
+        MoveComp->SetMovementMode(MOVE_Walking);
+    }
 
     if (ASDTAIController* controller = Cast<ASDTAIController>(GetController()))
     {
+        controller->AtJumpSegment = false;
+        controller->InAir = false;
+        controller->Landing = false;
         controller->AIStateInterrupted();
     }
 }

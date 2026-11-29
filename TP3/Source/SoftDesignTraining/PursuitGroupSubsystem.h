@@ -40,11 +40,14 @@ private:
 	FVector SharedPlayerVelocity = FVector::ZeroVector;
 	bool bHasValidLKP = false;
 
+	FVector LastValidForwardDir = FVector::ForwardVector;
+	float CurrentFlankRadius = 550.f;
+
 	float TimeSinceLastGroupLoS = 0.f;
 	float TimeSinceLastTargetUpdate = 0.f;
 
 	static constexpr float GroupNoLoSTimeout = 2.f;
-	static constexpr float TargetUpdateInterval = 0.2f;     // Recompute flanking slots 5 times/sec
+	static constexpr float TargetUpdateInterval = 0.4f;     // Recompute flanking slots
 	static constexpr float FlankSearchRadius = 550.f;       // Corridor probe distance (cm)
 	static constexpr float MinValidCorridorDepth = 180.f;   // Ignore rays that hit an immediate wall
 	static constexpr float CaptureCollapseDistance = 350.f; // Collapse onto LKP when close enough to catch

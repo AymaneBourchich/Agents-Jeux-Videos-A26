@@ -87,6 +87,12 @@ void ASDTAIController::UpdateCollectibleLocation()
 	if (AtJumpSegment)
 		return;
 
+	// Keep moving to the current collectible until we reach it or someone else takes it
+	if (IsValid(CurrentTargetCollectible) && !CurrentTargetCollectible->IsOnCooldown() && GetMoveStatus() == EPathFollowingStatus::Moving)
+	{
+		return;
+	}
+
 	TArray<AActor*> foundCollectibles;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ASDTCollectible::StaticClass(), foundCollectibles);
 
@@ -138,10 +144,11 @@ void ASDTAIController::UpdatePlayerTarget()
 
 	UBlackboardComponent* BB = GetBlackboardComponent();
 	const FVector CurrentTarget = BB->GetValueAsVector("PlayerTarget");
-
-	// Only trigger a MoveTo repath if the target shifted significantly or the agent stopped moving
 	const bool bIsIdle = (GetMoveStatus() == EPathFollowingStatus::Idle);
-	if (bIsIdle || FVector::DistSquared2D(CurrentTarget, NewTarget) > FMath::Square(175.f))
+
+	// Avoid spamming MoveTo
+	const float DistToNewSq = FVector::DistSquared2D(CurrentTarget, NewTarget);
+	if (bIsIdle || DistToNewSq > FMath::Square(200.f))
 	{
 		BB->SetValueAsVector("PlayerTarget", NewTarget);
 	}

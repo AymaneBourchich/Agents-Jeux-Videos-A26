@@ -81,6 +81,7 @@ void UPursuitGroupSubsystem::DissolveGroup()
 	TimeSinceLastGroupLoS = 0.f;
 	TimeSinceLastTargetUpdate = 0.f;
 	bHasValidLKP = false;
+	CurrentFlankRadius = FlankSearchRadius;
 
 	for (ASDTAIController* Controller : Members)
 	{
@@ -125,6 +126,17 @@ void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
 		SharedLKP = Player->GetActorLocation();
 		SharedPlayerVelocity = Player->GetVelocity();
 		bHasValidLKP = true;
+
+		if (SharedPlayerVelocity.Size2D() > 50.f)
+		{
+			LastValidForwardDir = SharedPlayerVelocity.GetSafeNormal2D();
+			CurrentFlankRadius = FMath::FInterpTo(CurrentFlankRadius, FlankSearchRadius, DeltaTime, 2.f);
+		}
+		else
+		{
+			// Player stopped moving: tighten the encirclement net
+			CurrentFlankRadius = FMath::Max(0.f, CurrentFlankRadius - 350.f * DeltaTime);
+		}
 	}
 	else
 	{
@@ -203,7 +215,7 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 		return;
 	}
 
-	FVector ForwardDir = SharedPlayerVelocity.GetSafeNormal2D();
+	FVector ForwardDir = LastValidForwardDir;
 	if (ForwardDir.IsNearlyZero())
 	{
 		ForwardDir = (SharedLKP - Agents[0]->GetPawn()->GetActorLocation()).GetSafeNormal2D();
@@ -211,6 +223,15 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 		{
 			ForwardDir = FVector::ForwardVector;
 		}
+	}
+
+	if (CurrentFlankRadius < MinValidCorridorDepth)
+	{
+		for (ASDTAIController* Remaining : Agents)
+		{
+			AssignedTargets.Add(Remaining, SharedLKP);
+		}
+		return;
 	}
 
 	struct FFlankCandidate
@@ -224,9 +245,10 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 
 	for (int32 i = 0; i < NumRays; ++i)
 	{
+
 		float AngleDeg = i * (360.f / NumRays);
 		FVector RayDir = ForwardDir.RotateAngleAxis(AngleDeg, FVector::UpVector);
-		FVector DesiredEnd = SharedLKP + RayDir * FlankSearchRadius;
+		FVector DesiredEnd = SharedLKP + RayDir * CurrentFlankRadius;
 		FVector HitLocation = DesiredEnd;
 
 		// NavigationRaycast stops before walls/voids
@@ -291,7 +313,8 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 		if (BestSlot != -1)
 		{
 			SlotTaken[BestSlot] = true;
-			AssignedTargets.Add(Agent, Candidates[BestSlot].Location);
+			const FVector TargetLoc = (BestDistSq < FMath::Square(160.f)) ? SharedLKP : Candidates[BestSlot].Location;
+			AssignedTargets.Add(Agent, TargetLoc);
 		}
 		else
 		{
@@ -304,7 +327,7 @@ void UPursuitGroupSubsystem::DrawGroupDebug() const
 {
 	if (bHasValidLKP)
 	{
-		//DrawDebugSphere(GetWorld(), SharedLKP + FVector(0.f, 0.f, 40.f), 30.f, 12, FColor::Magenta, false, 0.f);
+		DrawDebugSphere(GetWorld(), SharedLKP + FVector(0.f, 0.f, 40.f), 30.f, 12, FColor::Magenta, false, 0.f);
 	}
 
 	for (ASDTAIController* Controller : PursuitGroup)
@@ -316,10 +339,10 @@ void UPursuitGroupSubsystem::DrawGroupDebug() const
 
 		Controller->DrawPursuitIndicator();
 
-		/*if (const FVector* TargetLoc = AssignedTargets.Find(Controller))
+		if (const FVector* TargetLoc = AssignedTargets.Find(Controller))
 		{
 			DrawDebugSphere(GetWorld(), *TargetLoc + FVector(0.f, 0.f, 25.f), 20.f, 8, FColor::Cyan, false, 0.f);
 			DrawDebugLine(GetWorld(), Controller->GetPawn()->GetActorLocation(), *TargetLoc, FColor::Cyan, false, 0.f, 0, 1.5f);
-		}*/
+		}
 	}
 }

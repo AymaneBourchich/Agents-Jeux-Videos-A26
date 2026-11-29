@@ -156,6 +156,7 @@ void USDTPathFollowingComponent::SetMoveSegment(int32 SegmentStartIndex)
                 {
                     controller->GetPawn()->bUseControllerRotationYaw = false;
                     controller->AtJumpSegment = false;
+                    controller->InAir = false;
                     controller->Landing = false;
 
                     charMoveComp->bOrientRotationToMovement = true;
