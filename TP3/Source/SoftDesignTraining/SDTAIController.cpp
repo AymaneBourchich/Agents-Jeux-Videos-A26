@@ -41,7 +41,7 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 		m_ReachedTarget = true;
 	}
 
-	DrawInteractionDebug(SelfPawn);
+	// DrawInteractionDebug(SelfPawn);
 }
 
 FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
@@ -195,7 +195,7 @@ ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerChara
 			BestLocation = Candidate;
 		}
 
-		DrawDebugString(GetWorld(), FVector(0.f, 0.f, 10.f), FString::SanitizeFloat(Score), Candidate, FColor::Red, 5.f, false);
+		// DrawDebugString(GetWorld(), FVector(0.f, 0.f, 10.f), FString::SanitizeFloat(Score), Candidate, FColor::Red, 5.f, false);
 	}
 
 	return BestLocation;
