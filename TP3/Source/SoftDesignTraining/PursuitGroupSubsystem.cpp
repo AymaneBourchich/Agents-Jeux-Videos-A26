@@ -12,15 +12,7 @@ void UPursuitGroupSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
-	// Prune any invalid controllers
-	for (auto It = PursuitGroup.CreateIterator(); It; ++It)
-	{
-		if (!IsValid(It->Get()))
-		{
-			It.RemoveCurrent();
-		}
-	}
-
+	PruneInvalidMembers();
 	if (PursuitGroup.IsEmpty())
 	{
 		DissolveGroup();
@@ -28,14 +20,7 @@ void UPursuitGroupSubsystem::Tick(float DeltaTime)
 	}
 
 	UpdateGroupLineOfSightAndLKP(DeltaTime);
-
-	TimeSinceLastTargetUpdate += DeltaTime;
-	if (TimeSinceLastTargetUpdate >= TargetUpdateInterval)
-	{
-		TimeSinceLastTargetUpdate = 0.f;
-		ComputeAndAssignFlankingTargets();
-	}
-
+	UpdateFormationIfNeeded(DeltaTime);
 	DrawGroupDebug();
 }
 
@@ -64,7 +49,7 @@ void UPursuitGroupSubsystem::AddAgent(ASDTAIController* Controller)
 		}
 	}
 
-	AssignedTargets.Add(Controller, SharedLKP);
+	AssignedTargets.FindOrAdd(Controller) = SharedLKP;
 	ComputeAndAssignFlankingTargets();
 }
 
@@ -81,6 +66,7 @@ void UPursuitGroupSubsystem::DissolveGroup()
 	TimeSinceLastGroupLoS = 0.f;
 	TimeSinceLastTargetUpdate = 0.f;
 	bHasValidLKP = false;
+	PrimaryChaser.Reset();
 
 	for (ASDTAIController* Controller : Members)
 	{
@@ -96,8 +82,18 @@ bool UPursuitGroupSubsystem::IsAgentInGroup(const ASDTAIController* Controller) 
 	return PursuitGroup.Contains(Controller);
 }
 
+bool UPursuitGroupSubsystem::IsPrimaryChaser(const ASDTAIController* Controller) const
+{
+	return PrimaryChaser.IsValid() && PrimaryChaser.Get() == Controller;
+}
+
 FVector UPursuitGroupSubsystem::GetAssignedPursuitLocation(const ASDTAIController* Controller) const
 {
+	if (IsPrimaryChaser(Controller))
+	{
+		return SharedLKP;
+	}
+
 	if (const FVector* FoundTarget = AssignedTargets.Find(Controller))
 	{
 		return *FoundTarget;
@@ -105,21 +101,34 @@ FVector UPursuitGroupSubsystem::GetAssignedPursuitLocation(const ASDTAIControlle
 	return SharedLKP;
 }
 
-void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
+void UPursuitGroupSubsystem::PruneInvalidMembers()
 {
-	bool bAnyMemberHasLoS = false;
-	ACharacter* Player = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0);
+	for (auto It = PursuitGroup.CreateIterator(); It; ++It)
+	{
+		if (!IsValid(It->Get()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
 
+bool UPursuitGroupSubsystem::HasAnyMemberLoS() const
+{
 	for (ASDTAIController* Controller : PursuitGroup)
 	{
 		if (IsValid(Controller) && Controller->HasLoSOnPlayer())
 		{
-			bAnyMemberHasLoS = true;
-			break;
+			return true;
 		}
 	}
+	return false;
+}
 
-	if (bAnyMemberHasLoS && Player)
+void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
+{
+	ACharacter* Player = UGameplayStatics::GetPlayerCharacter(GetWorld(), 0);
+
+	if (HasAnyMemberLoS() && Player)
 	{
 		TimeSinceLastGroupLoS = 0.f;
 		SharedLKP = Player->GetActorLocation();
@@ -131,34 +140,53 @@ void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
 			const FVector TargetDir = SharedPlayerVelocity.GetSafeNormal2D();
 			LastValidForwardDir = FMath::VInterpTo(LastValidForwardDir, TargetDir, DeltaTime, 5.f).GetSafeNormal2D();
 		}
+		return;
 	}
-	else
+
+	TimeSinceLastGroupLoS += DeltaTime;
+
+	if (Player)
 	{
-		TimeSinceLastGroupLoS += DeltaTime;
+		const FString TimerText = FString::Printf(TEXT("Group LoS Lost: %.1fs / %.1fs"), TimeSinceLastGroupLoS, GroupNoLoSTimeout);
+		DrawDebugString(GetWorld(), Player->GetActorLocation() + FVector(0.f, 0.f, 110.f), TimerText, nullptr, FColor::Yellow, 0.f, true);
+	}
 
-		// Display countdown until total loss of player dissolves the group
-		if (Player)
-		{
-			FString TimerText = FString::Printf(TEXT("Group LoS Lost: %.1fs / %.1fs"), TimeSinceLastGroupLoS, GroupNoLoSTimeout);
-			DrawDebugString(GetWorld(), Player->GetActorLocation() + FVector(0.f, 0.f, 110.f), TimerText, nullptr, FColor::Yellow, 0.f, true);
-		}
+	ExtrapolateLKP(DeltaTime);
 
-		if (bHasValidLKP && !SharedPlayerVelocity.IsNearlyZero(10.f) && TimeSinceLastGroupLoS < 1.5f)
-		{
-			UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-			FVector PredictedStep = SharedLKP + SharedPlayerVelocity.GetSafeNormal2D() * (SharedPlayerVelocity.Size2D() * 0.5f * DeltaTime);
-			FVector HitLocation;
+	if (TimeSinceLastGroupLoS >= GroupNoLoSTimeout)
+	{
+		DissolveGroup();
+	}
+}
 
-			if (NavSys && !NavSys->NavigationRaycast(GetWorld(), SharedLKP, PredictedStep, HitLocation))
-			{
-				SharedLKP = PredictedStep;
-			}
-		}
+void UPursuitGroupSubsystem::ExtrapolateLKP(float DeltaTime)
+{
+	if (!bHasValidLKP || SharedPlayerVelocity.IsNearlyZero(10.f) || TimeSinceLastGroupLoS >= 1.5f)
+	{
+		return;
+	}
 
-		if (TimeSinceLastGroupLoS >= GroupNoLoSTimeout)
-		{
-			DissolveGroup();
-		}
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!NavSys)
+	{
+		return;
+	}
+
+	const FVector PredictedStep = SharedLKP + SharedPlayerVelocity.GetSafeNormal2D() * (SharedPlayerVelocity.Size2D() * 0.5f * DeltaTime);
+	FVector HitLocation;
+	if (!NavSys->NavigationRaycast(GetWorld(), SharedLKP, PredictedStep, HitLocation))
+	{
+		SharedLKP = PredictedStep;
+	}
+}
+
+void UPursuitGroupSubsystem::UpdateFormationIfNeeded(float DeltaTime)
+{
+	TimeSinceLastTargetUpdate += DeltaTime;
+	if (TimeSinceLastTargetUpdate >= TargetUpdateInterval)
+	{
+		TimeSinceLastTargetUpdate = 0.f;
+		ComputeAndAssignFlankingTargets();
 	}
 }
 
@@ -169,41 +197,58 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 		return;
 	}
 
-	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	TArray<ASDTAIController*> UnassignedAgents;
-	for (ASDTAIController* Controller : PursuitGroup)
-	{
-		if (IsValid(Controller) && Controller->GetPawn())
-		{
-			UnassignedAgents.Add(Controller);
-		}
-	}
-
+	TArray<ASDTAIController*> UnassignedAgents = GatherValidMembers();
 	if (UnassignedAgents.IsEmpty())
 	{
 		return;
 	}
 
-	AssignedTargets.Empty();
-
-	if (!NavSys)
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FVector NavLKP;
+	if (!NavSys || !ProjectLKPToNavMesh(NavSys, NavLKP))
 	{
-		for (ASDTAIController* Agent : UnassignedAgents)
-		{
-			AssignedTargets.Add(Agent, SharedLKP);
-		}
-		return;
+		return; // Keep previous formation while player is mid-air or off NavMesh
 	}
 
-	// 1. Build candidate points: Slot 0 is always SharedLKP (only the single closest agent gets this)
-	struct FFlankPoint
+	TArray<FFlankPoint> Candidates = BuildFlankCandidates(NavSys, NavLKP);
+	if (Candidates.Num() <= 1 && UnassignedAgents.Num() > 1)
 	{
-		FVector Location;
-		float PriorityCost; // Lower = more important (closer to player)
-	};
+		return; // Preserve current formation rather than collapsing everyone onto the player
+	}
 
-	TArray<FFlankPoint> CandidatePoints;
-	CandidatePoints.Add({ SharedLKP, 0.f });
+	AssignedTargets.Empty();
+	AssignClosestAgentsToCandidates(Candidates, UnassignedAgents);
+}
+
+TArray<ASDTAIController*> UPursuitGroupSubsystem::GatherValidMembers() const
+{
+	TArray<ASDTAIController*> Members;
+	for (ASDTAIController* Controller : PursuitGroup)
+	{
+		if (IsValid(Controller) && Controller->GetPawn())
+		{
+			Members.Add(Controller);
+		}
+	}
+	return Members;
+}
+
+bool UPursuitGroupSubsystem::ProjectLKPToNavMesh(UNavigationSystemV1* NavSys, FVector& OutNavLKP) const
+{
+	FNavLocation ProjectedLocation;
+	const FVector SearchExtent(200.f, 200.f, 300.f);
+	if (NavSys->ProjectPointToNavigation(SharedLKP, ProjectedLocation, SearchExtent))
+	{
+		OutNavLKP = ProjectedLocation.Location;
+		return true;
+	}
+	return false;
+}
+
+TArray<UPursuitGroupSubsystem::FFlankPoint> UPursuitGroupSubsystem::BuildFlankCandidates(UNavigationSystemV1* NavSys, const FVector& NavLKP) const
+{
+	TArray<FFlankPoint> Candidates;
+	Candidates.Add({ NavLKP, 0.f });
 
 	const FVector ForwardDir = LastValidForwardDir.IsNearlyZero() ? FVector::ForwardVector : LastValidForwardDir;
 	constexpr int32 NumRays = 16;
@@ -211,7 +256,7 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 
 	auto TryAddPoint = [&](const FVector& Point, float ForwardAlignment)
 		{
-			for (const FFlankPoint& Existing : CandidatePoints)
+			for (const FFlankPoint& Existing : Candidates)
 			{
 				if (FVector::DistSquared2D(Existing.Location, Point) < MinSpacingSq)
 				{
@@ -219,22 +264,19 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 				}
 			}
 
-			// Closest points to the player are highest priority; small forward bonus favors blocking escape direction
-			const float DistToLKP = FVector::Dist2D(SharedLKP, Point);
-			const float PriorityCost = DistToLKP - (ForwardAlignment * 60.f);
-			CandidatePoints.Add({ Point, PriorityCost });
+			const float PriorityCost = FVector::Dist2D(NavLKP, Point) - (ForwardAlignment * 60.f);
+			Candidates.Add({ Point, PriorityCost });
 		};
 
 	for (int32 i = 0; i < NumRays; ++i)
 	{
-		const float AngleDeg = i * (360.f / NumRays);
-		const FVector RayDir = ForwardDir.RotateAngleAxis(AngleDeg, FVector::UpVector);
-		const FVector DesiredEnd = SharedLKP + RayDir * FlankSearchRadius;
+		const FVector RayDir = ForwardDir.RotateAngleAxis(i * (360.f / NumRays), FVector::UpVector);
+		const FVector DesiredEnd = NavLKP + RayDir * FlankSearchRadius;
 		FVector HitLocation = DesiredEnd;
 
-		const bool bHitWall = NavSys->NavigationRaycast(GetWorld(), SharedLKP, DesiredEnd, HitLocation);
+		const bool bHitWall = NavSys->NavigationRaycast(GetWorld(), NavLKP, DesiredEnd, HitLocation);
 		const FVector MaxValidPoint = bHitWall ? (HitLocation - RayDir * 55.f) : DesiredEnd;
-		const float OpenDepth = FVector::Dist2D(SharedLKP, MaxValidPoint);
+		const float OpenDepth = FVector::Dist2D(NavLKP, MaxValidPoint);
 
 		if (OpenDepth < MinValidCorridorDepth)
 		{
@@ -242,36 +284,39 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 		}
 
 		const float ForwardAlignment = FVector::DotProduct(RayDir, ForwardDir);
-
-		// Inner ring point (closer to the player)
 		const float InnerDist = FMath::Min(InnerRingRadius, OpenDepth);
 		if (InnerDist >= MinValidCorridorDepth)
 		{
-			TryAddPoint(SharedLKP + RayDir * InnerDist, ForwardAlignment);
+			TryAddPoint(NavLKP + RayDir * InnerDist, ForwardAlignment);
 		}
 
-		// Outer ring point (further down the corridor)
 		if (OpenDepth > InnerRingRadius + MinPointSpacing)
 		{
 			TryAddPoint(MaxValidPoint, ForwardAlignment);
 		}
 	}
 
-	// 2. Sort candidate points from most important (closest to player) to least important
-	CandidatePoints.Sort([](const FFlankPoint& A, const FFlankPoint& B)
+	Candidates.Sort([](const FFlankPoint& A, const FFlankPoint& B)
 		{
 			return A.PriorityCost < B.PriorityCost;
 		});
 
-	// 3. Fill points in priority order, always assigning the closest available agent
-	for (const FFlankPoint& Point : CandidatePoints)
+	return Candidates;
+}
+
+void UPursuitGroupSubsystem::AssignClosestAgentsToCandidates(const TArray<FFlankPoint>& Candidates, TArray<ASDTAIController*>& UnassignedAgents)
+{
+	PrimaryChaser.Reset();
+
+	for (int32 CandidateIdx = 0; CandidateIdx < Candidates.Num(); ++CandidateIdx)
 	{
 		if (UnassignedAgents.IsEmpty())
 		{
 			break;
 		}
 
-		int32 ClosestAgentIdx = -1;
+		const FFlankPoint& Point = Candidates[CandidateIdx];
+		int32 ClosestIdx = -1;
 		float ClosestDistSq = FLT_MAX;
 
 		for (int32 i = 0; i < UnassignedAgents.Num(); ++i)
@@ -280,19 +325,23 @@ void UPursuitGroupSubsystem::ComputeAndAssignFlankingTargets()
 			if (DistSq < ClosestDistSq)
 			{
 				ClosestDistSq = DistSq;
-				ClosestAgentIdx = i;
+				ClosestIdx = i;
 			}
 		}
 
-		if (ClosestAgentIdx != -1)
+		if (ClosestIdx != -1)
 		{
-			ASDTAIController* ChosenAgent = UnassignedAgents[ClosestAgentIdx];
-			UnassignedAgents.RemoveAtSwap(ClosestAgentIdx);
+			ASDTAIController* ChosenAgent = UnassignedAgents[ClosestIdx];
+			if (CandidateIdx == 0)
+			{
+				PrimaryChaser = ChosenAgent;
+			}
+
 			AssignedTargets.Add(ChosenAgent, Point.Location);
+			UnassignedAgents.RemoveAtSwap(ClosestIdx);
 		}
 	}
 
-	// Overflow fallback if there are more agents than valid points
 	for (ASDTAIController* RemainingAgent : UnassignedAgents)
 	{
 		AssignedTargets.Add(RemainingAgent, SharedLKP);

@@ -1,23 +1,17 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
+#include "CoreMinimal.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
-#include "CoreMinimal.h"
 #include "PlayerInteraction.h"
 #include "SDTBaseAIController.h"
 #include "SDTCollectible.h"
 #include "SDTAIController.generated.h"
 
+class ASDTFleeLocation;
 
-
-
-/**
- *
- */
 UCLASS(ClassGroup = AI, config = Game)
-class SOFTDESIGNTRAINING_API ASDTAIController: public ASDTBaseAIController
+class SOFTDESIGNTRAINING_API ASDTAIController : public ASDTBaseAIController
 {
 	GENERATED_BODY()
 
@@ -26,8 +20,6 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = AI)
 	UBehaviorTree* BehaviorTreeAsset;
-
-
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
 	float m_DetectionCapsuleHalfLength = 500.f;
@@ -56,40 +48,42 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
 	bool Landing = false;
 
-protected:
-	bool HasLoSOnHit(const FHitResult& hit);
-	void PlayerInteractionLoSUpdate();
-	void OnPlayerInteractionNoLosDone();
-
-public:
-	void UpdatePlayerInteraction(float deltaTime) override;
+	virtual void UpdatePlayerInteraction(float deltaTime) override;
 	void UpdateCollectibleLocation();
 	void UpdatePlayerTarget();
 	void UpdateFleeLocation();
-
 	void DrawPursuitIndicator();
-
-
 	void AIStateInterrupted();
 
 	bool HasLoSOnPlayer() const { return m_bHasLoSOnPlayer; }
 	void ResetToCollect();
 
-
-private:
-	virtual void BeginPlay() override;
-	virtual void ShowNavigationPath() override;
-	EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
-	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit);
-	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
-
-
 protected:
+	bool HasLoSOnHit(const FHitResult& hit);
+	void PlayerInteractionLoSUpdate();
+	void OnPlayerInteractionNoLosDone();
+
 	FVector m_JumpTarget;
 	FRotator m_ObstacleAvoidanceRotation;
 	FTimerHandle m_PlayerInteractionNoLosTimer;
 	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
-	ASDTCollectible* CurrentTargetCollectible;
-
+	ASDTCollectible* CurrentTargetCollectible = nullptr;
 	bool m_bHasLoSOnPlayer = false;
+
+private:
+	virtual void BeginPlay() override;
+	virtual void ShowNavigationPath() override;
+
+	FHitResult DetectPlayerInCapsule(APawn* SelfPawn) const;
+	void DrawInteractionDebug(APawn* SelfPawn) const;
+	bool IsCurrentCollectibleStillValid() const;
+	ASDTCollectible* FindRandomAvailableCollectible() const;
+	ASDTFleeLocation* FindBestFleeLocation(ACharacter* PlayerCharacter) const;
+	float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const;
+	void UpdateBlackboardTargetIfChanged(FName KeyName, const FVector& NewTarget, float MinShiftDistance);
+	void UpdateIndividualFleeLoSTimer();
+
+	EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
+	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const;
+	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 };
