@@ -347,13 +347,13 @@ void ASDTAIController::AIStateInterrupted()
 
 EPlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior(const FHitResult& hit)
 {
+	const bool bSeesPlayerNow = hit.GetComponent()
+		&& hit.GetComponent()->GetCollisionObjectType() == COLLISION_PLAYER
+		&& HasLoSOnHit(hit);
+
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect)
 	{
-		const bool bDetectedPlayer = hit.GetComponent()
-			&& hit.GetComponent()->GetCollisionObjectType() == COLLISION_PLAYER
-			&& HasLoSOnHit(hit);
-
-		if (!bDetectedPlayer)
+		if (!bSeesPlayerNow)
 		{
 			return EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
 		}
@@ -367,6 +367,25 @@ EPlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior
 		return EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
 	}
 
+	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
+	{
+		if (SDTUtils::IsPlayerPoweredUp(GetWorld()))
+		{
+			PlayerInteractionLoSUpdate();
+			return EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee;
+		}
+
+		if (bSeesPlayerNow)
+		{
+			m_bHasLoSOnPlayer = true;
+			return EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
+		}
+
+		m_bHasLoSOnPlayer = false;
+		return EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
+	}
+
+	// Currently in Chase
 	PlayerInteractionLoSUpdate();
 	return SDTUtils::IsPlayerPoweredUp(GetWorld())
 		? EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee
@@ -406,7 +425,7 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 
 	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())
 	{
-		if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
+		if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase && !Group->IsAgentInGroup(this))
 		{
 			Group->AddAgent(this);
 		}
