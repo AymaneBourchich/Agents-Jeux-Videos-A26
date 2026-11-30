@@ -46,7 +46,7 @@ private:
 	float TimeSinceLastTargetUpdate = 0.f;
 
 	static constexpr float GroupNoLoSTimeout = 2.f;
-	static constexpr float TargetUpdateInterval = 0.4f;      // Recompute flanking slots
+	static constexpr float TargetUpdateInterval = 0.12f;      // Recompute flanking slots
 	static constexpr float FlankSearchRadius = 550.f;        // Outer ring max distance (cm)
 	static constexpr float InnerRingRadius = 240.f;          // Inner ring distance (cm)
 	static constexpr float MinValidCorridorDepth = 140.f;    // Minimum distance from LKP to place a point

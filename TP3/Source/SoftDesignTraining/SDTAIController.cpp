@@ -148,7 +148,7 @@ void ASDTAIController::UpdatePlayerTarget()
 
 	// Avoid spamming MoveTo
 	const float DistToNewSq = FVector::DistSquared2D(CurrentTarget, NewTarget);
-	if (bIsIdle || DistToNewSq > FMath::Square(200.f))
+	if (bIsIdle || DistToNewSq > FMath::Square(80.f))
 	{
 		BB->SetValueAsVector("PlayerTarget", NewTarget);
 	}

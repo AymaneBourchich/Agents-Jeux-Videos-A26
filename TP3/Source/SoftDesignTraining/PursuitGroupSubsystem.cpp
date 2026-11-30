@@ -128,7 +128,8 @@ void UPursuitGroupSubsystem::UpdateGroupLineOfSightAndLKP(float DeltaTime)
 
 		if (SharedPlayerVelocity.Size2D() > 50.f)
 		{
-			LastValidForwardDir = SharedPlayerVelocity.GetSafeNormal2D();
+			const FVector TargetDir = SharedPlayerVelocity.GetSafeNormal2D();
+			LastValidForwardDir = FMath::VInterpTo(LastValidForwardDir, TargetDir, DeltaTime, 5.f).GetSafeNormal2D();
 		}
 	}
 	else
@@ -316,8 +317,8 @@ void UPursuitGroupSubsystem::DrawGroupDebug() const
 
 		if (const FVector* TargetLoc = AssignedTargets.Find(Controller))
 		{
-			//DrawDebugSphere(GetWorld(), *TargetLoc + FVector(0.f, 0.f, 25.f), 20.f, 8, FColor::Cyan, false, 0.f);
-			//DrawDebugLine(GetWorld(), Controller->GetPawn()->GetActorLocation(), *TargetLoc, FColor::Cyan, false, 0.f, 0, 1.5f);
+			DrawDebugSphere(GetWorld(), *TargetLoc + FVector(0.f, 0.f, 25.f), 20.f, 8, FColor::Cyan, false, 0.f);
+			DrawDebugLine(GetWorld(), Controller->GetPawn()->GetActorLocation(), *TargetLoc, FColor::Cyan, false, 0.f, 0, 1.5f);
 		}
 	}
 }
