@@ -7,38 +7,39 @@
 #include "SoftDesignTrainingMainCharacter.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API ASoftDesignTrainingMainCharacter : public ASoftDesignTrainingCharacter
+class SOFTDESIGNTRAINING_API ASoftDesignTrainingMainCharacter: public ASoftDesignTrainingCharacter
 {
-    GENERATED_BODY()
+	GENERATED_BODY()
 public:
-    ASoftDesignTrainingMainCharacter();
+	ASoftDesignTrainingMainCharacter();
 
-    virtual void OnCollectPowerUp() override;
+	virtual void OnCollectPowerUp() override;
 
-    bool IsPoweredUp() { return m_IsPoweredUp; }
+	bool IsPoweredUp() { return m_IsPoweredUp; }
 
-    virtual void Die() override;
+	virtual void Die() override;
+	float GetPowerUpTimeRemaining() const;
 
 protected:
-    virtual void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult) override;
+	virtual void OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult) override;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
-        class UCameraComponent* m_TopDownCameraComponent;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
+	class UCameraComponent* m_TopDownCameraComponent;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
-        class USpringArmComponent* m_CameraBoom;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = Camera, meta = (AllowPrivateAccess = "true"))
+	class USpringArmComponent* m_CameraBoom;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-        float m_PowerUpDuration = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float m_PowerUpDuration = 10.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-        UMaterialInterface* m_PoweredUpMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	UMaterialInterface* m_PoweredUpMaterial;
 
-    void OnPowerUpDone();
+	void OnPowerUpDone();
 
-    bool m_IsPoweredUp;
-    FTimerHandle m_PowerUpTimer;
+	bool m_IsPoweredUp;
+	FTimerHandle m_PowerUpTimer;
 };

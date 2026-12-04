@@ -11,7 +11,7 @@
 class ASDTFleeLocation;
 
 UCLASS(ClassGroup = AI, config = Game)
-class SOFTDESIGNTRAINING_API ASDTAIController : public ASDTBaseAIController
+class SOFTDESIGNTRAINING_API ASDTAIController: public ASDTBaseAIController
 {
 	GENERATED_BODY()
 
@@ -52,6 +52,7 @@ public:
 	void UpdateCollectibleLocation();
 	void UpdatePlayerTarget();
 	void UpdateFleeLocation();
+	void UpdateOrbitLocation();
 	void DrawPursuitIndicator();
 	void AIStateInterrupted();
 
@@ -86,4 +87,5 @@ private:
 	EPlayerInteractionBehavior GetCurrentPlayerInteractionBehavior(const FHitResult& hit);
 	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const;
 	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
+
 };

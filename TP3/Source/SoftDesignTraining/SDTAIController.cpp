@@ -9,6 +9,7 @@
 #include "SDTFleeLocation.h"
 #include "SDTPathFollowingComponent.h"
 #include "SDTUtils.h"
+#include "SoftDesignTrainingMainCharacter.h"
 #include "SoftDesignTraining.h"
 
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
@@ -20,6 +21,8 @@ ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
 void ASDTAIController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	//m_PlayerCharacter = Cast<ASoftDesignTrainingMainCharacter>(UGameplayStatics::GetPlayerCharacter(GetWorld(), 0));
 
 	RunBehaviorTree(BehaviorTreeAsset);
 	UpdateCollectibleLocation();
@@ -201,6 +204,11 @@ ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerChara
 	return BestLocation;
 }
 
+void ASDTAIController::UpdateOrbitLocation()
+{
+
+}
+
 float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
 {
 	const FVector SelfLoc = GetPawn()->GetActorLocation();
@@ -239,7 +247,7 @@ void ASDTAIController::ResetToCollect()
 	}
 
 	m_PlayerInteractionBehavior = EPlayerInteractionBehavior::PlayerInteractionBehavior_Collect;
-	GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast<uint8>(m_PlayerInteractionBehavior));
+	GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast< uint8 >(m_PlayerInteractionBehavior));
 }
 
 void ASDTAIController::PlayerInteractionLoSUpdate()
@@ -420,8 +428,15 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 	}
 
 	m_PlayerInteractionBehavior = NewBehavior;
-	GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast<uint8>(m_PlayerInteractionBehavior));
+	GetBlackboardComponent()->SetValueAsEnum("PlayerInteractionBehavior", static_cast< uint8 >(m_PlayerInteractionBehavior));
 	AIStateInterrupted();
+
+	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
+	{
+		const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
+
+		GetBlackboardComponent()->SetValueAsEnum("FleeBehavior", static_cast< uint8 >(NewFleeBehavior));
+	}
 
 	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())
 	{
