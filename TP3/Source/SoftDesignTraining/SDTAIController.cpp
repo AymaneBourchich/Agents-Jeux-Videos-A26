@@ -10,6 +10,7 @@
 #include "SDTPathFollowingComponent.h"
 #include "SDTUtils.h"
 #include "SoftDesignTrainingMainCharacter.h"
+#include "SDTProjectile.h"
 #include "SoftDesignTraining.h"
 
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
@@ -197,10 +198,42 @@ void ASDTAIController::UpdateFleeLocation()
 	}
 }
 
+//ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerCharacter) const
+//{
+//	float BestScore = -FLT_MAX;
+//	ASDTFleeLocation* BestLocation = nullptr;
+//
+//	for (TActorIterator<ASDTFleeLocation> It(GetWorld(), ASDTFleeLocation::StaticClass()); It; ++It)
+//	{
+//		ASDTFleeLocation* Candidate = *It;
+//		if (!IsValid(Candidate))
+//		{
+//			continue;
+//		}
+//
+//		const float Score = ScoreFleeLocation(Candidate, PlayerCharacter);
+//		if (Score > BestScore)
+//		{
+//			BestScore = Score;
+//			BestLocation = Candidate;
+//		}
+//	}
+//
+//	return BestLocation;
+//}
 ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerCharacter) const
 {
 	float BestScore = -FLT_MAX;
 	ASDTFleeLocation* BestLocation = nullptr;
+
+	TArray<AActor*> FoundActors;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ASDTProjectile::StaticClass(), FoundActors);
+
+	TArray<ASDTProjectile*> Traps;
+	for (AActor* Actor : FoundActors)
+	{
+		Traps.Add(Cast<ASDTProjectile>(Actor));
+	}
 
 	for (TActorIterator<ASDTFleeLocation> It(GetWorld(), ASDTFleeLocation::StaticClass()); It; ++It)
 	{
@@ -210,14 +243,32 @@ ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerChara
 			continue;
 		}
 
-		const float Score = ScoreFleeLocation(Candidate, PlayerCharacter);
+		ASDTProjectile* NearestTrap = nullptr;
+		float NearestTrapDistance = FLT_MAX;
+
+		for (ASDTProjectile* Trap : Traps)
+		{
+			if (!IsValid(Trap))
+			{
+				continue;
+			}
+
+			const float Distance = FVector::DistSquared(Candidate->GetActorLocation(), Trap->GetActorLocation());
+
+			if (Distance < NearestTrapDistance)
+			{
+				NearestTrapDistance = Distance;
+				NearestTrap = Trap;
+			}
+		}
+
+		const float Score = ScoreFleeLocation(Candidate, PlayerCharacter, NearestTrap);
+
 		if (Score > BestScore)
 		{
 			BestScore = Score;
 			BestLocation = Candidate;
 		}
-
-		// DrawDebugString(GetWorld(), FVector(0.f, 0.f, 10.f), FString::SanitizeFloat(Score), Candidate, FColor::Red, 5.f, false);
 	}
 
 	return BestLocation;
@@ -269,14 +320,13 @@ void ASDTAIController::UpdateOrbitLocation()
 
 		if (!bBlocked || Hit.GetActor() == PlayerCharacter)
 		{
-			//GetBlackboardComponent()->SetValueAsVector("OrbitLocation", CandidateLocation);
 			UpdateBlackboardTargetIfChanged("OrbitLocation", CandidateLocation, 0);
 			return;
 		}
 	}
 }
 
-float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
+float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter, const ASDTProjectile* Trap) const
 {
 	const FVector SelfLoc = GetPawn()->GetActorLocation();
 	const FVector PlayerLoc = PlayerCharacter->GetActorLocation();
@@ -285,10 +335,37 @@ float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, 
 	const float DistToPlayer = FVector::Dist(FleeLoc, PlayerLoc);
 	const FVector SelfToPlayer = (PlayerLoc - SelfLoc).GetSafeNormal();
 	const FVector SelfToFlee = (FleeLoc - SelfLoc).GetSafeNormal();
+
 	const float AngleDeg = FMath::RadiansToDegrees(acosf(FMath::Clamp(FVector::DotProduct(SelfToPlayer, SelfToFlee), -1.f, 1.f)));
 
-	return DistToPlayer + AngleDeg * 100.f;
+	constexpr float TrapWeight = 500.f;
+	constexpr float TrapInfluenceRadius = 500.f;
+
+	float TrapBonus = 0.f;
+
+	if (IsValid(Trap))
+	{
+		const float DistToTrap = FVector::Dist(FleeLoc, Trap->GetActorLocation());
+
+		TrapBonus = TrapWeight * FMath::Clamp(1.f - DistToTrap / TrapInfluenceRadius, 0.f, 1.f);
+	}
+
+	return DistToPlayer + AngleDeg * 100.f + TrapBonus;
 }
+
+//float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
+//{
+//	const FVector SelfLoc = GetPawn()->GetActorLocation();
+//	const FVector PlayerLoc = PlayerCharacter->GetActorLocation();
+//	const FVector FleeLoc = FleeLocation->GetActorLocation();
+//
+//	const float DistToPlayer = FVector::Dist(FleeLoc, PlayerLoc);
+//	const FVector SelfToPlayer = (PlayerLoc - SelfLoc).GetSafeNormal();
+//	const FVector SelfToFlee = (FleeLoc - SelfLoc).GetSafeNormal();
+//	const float AngleDeg = FMath::RadiansToDegrees(acosf(FMath::Clamp(FVector::DotProduct(SelfToPlayer, SelfToFlee), -1.f, 1.f)));
+//
+//	return DistToPlayer + AngleDeg * 100.f;
+//}
 
 void ASDTAIController::UpdateBlackboardTargetIfChanged(FName KeyName, const FVector& NewTarget, float MinShiftDistance)
 {

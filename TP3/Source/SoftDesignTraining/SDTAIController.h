@@ -9,6 +9,7 @@
 #include "SDTAIController.generated.h"
 
 class ASDTFleeLocation;
+class ASDTProjectile;
 
 UCLASS(ClassGroup = AI, config = Game)
 class SOFTDESIGNTRAINING_API ASDTAIController: public ASDTBaseAIController
@@ -80,7 +81,8 @@ private:
 	bool IsCurrentCollectibleStillValid() const;
 	ASDTCollectible* FindRandomAvailableCollectible() const;
 	ASDTFleeLocation* FindBestFleeLocation(ACharacter* PlayerCharacter) const;
-	float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const;
+	//float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const;
+	float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter, const ASDTProjectile* Trap) const;
 	void UpdateBlackboardTargetIfChanged(FName KeyName, const FVector& NewTarget, float MinShiftDistance);
 	void UpdateIndividualFleeLoSTimer();
 
