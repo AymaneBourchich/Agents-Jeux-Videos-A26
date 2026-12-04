@@ -60,6 +60,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
 	bool Landing = false;
 
+	void DrawPriorityCollectibleDebug() const;
+
 protected:
 	void PlayerInteractionLoSUpdate();
 	void OnPlayerInteractionNoLosDone();
