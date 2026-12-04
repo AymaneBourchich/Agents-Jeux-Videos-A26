@@ -33,7 +33,7 @@ protected:
 	class USpringArmComponent* m_CameraBoom;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-	float m_PowerUpDuration = 300.f;
+	float m_PowerUpDuration = 10.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
 	UMaterialInterface* m_PoweredUpMaterial;

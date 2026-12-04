@@ -235,11 +235,15 @@ void ASDTAIController::UpdateOrbitLocation()
 		return;
 	}
 
+	//SetFocus(PlayerCharacter);
+
 	const FVector PlayerLocation = PlayerCharacter->GetActorLocation();
 	const FVector SelfLocation = SelfPawn->GetActorLocation();
 
 	constexpr float OrbitRadius = 450.f;
 	constexpr float OrbitSpeed = 45.f;
+	constexpr float SearchStep = 30.f;
+	constexpr int MaxSearchSteps = 12;
 
 	FVector RadialDirection = (SelfLocation - PlayerLocation).GetSafeNormal2D();
 
@@ -250,13 +254,26 @@ void ASDTAIController::UpdateOrbitLocation()
 
 	m_OrbitAngle += OrbitSpeed * GetWorld()->GetDeltaSeconds() * m_OrbitDirection;
 
-	const FVector OrbitDirection = RadialDirection.RotateAngleAxis(m_OrbitAngle, FVector::UpVector);
-	const FVector OrbitLocation = PlayerLocation + OrbitDirection * OrbitRadius;
+	for (int i = 0; i < MaxSearchSteps; i++)
+	{
+		const float CandidateAngle = m_OrbitAngle + SearchStep * i * m_OrbitDirection;
 
-	DrawDebugSphere(GetWorld(), PlayerLocation, OrbitRadius, 32, FColor::Green, false, 2.5f, 0, 2.f);
-	DrawDebugSphere(GetWorld(), OrbitLocation, 25.f, 12, FColor::Red, false, 2.5f);
+		const FVector CandidateDirection = RadialDirection.RotateAngleAxis(CandidateAngle, FVector::UpVector);
+		const FVector CandidateLocation = PlayerLocation + CandidateDirection * OrbitRadius;
 
-	UpdateBlackboardTargetIfChanged("OrbitLocation", OrbitLocation, 80.f);
+		FHitResult Hit;
+		FCollisionQueryParams QueryParams;
+		QueryParams.AddIgnoredActor(SelfPawn);
+
+		const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, CandidateLocation + FVector(0.f, 0.f, 60.f), PlayerLocation + FVector(0.f, 0.f, 60.f), ECC_Visibility, QueryParams);
+
+		if (!bBlocked || Hit.GetActor() == PlayerCharacter)
+		{
+			//GetBlackboardComponent()->SetValueAsVector("OrbitLocation", CandidateLocation);
+			UpdateBlackboardTargetIfChanged("OrbitLocation", CandidateLocation, 0);
+			return;
+		}
+	}
 }
 
 float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
@@ -445,9 +462,7 @@ EPlayerInteractionBehavior ASDTAIController::GetCurrentPlayerInteractionBehavior
 
 	// Currently in Chase
 	PlayerInteractionLoSUpdate();
-	return SDTUtils::IsPlayerPoweredUp(GetWorld())
-		? EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee
-		: EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
+	return SDTUtils::IsPlayerPoweredUp(GetWorld()) ? EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee : EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase;
 }
 
 void ASDTAIController::GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const
@@ -483,8 +498,8 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
 	{
-		//const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
-		const EFleeBehavior NewFleeBehavior = EFleeBehavior::Orbit;
+		const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
+
 
 		GetBlackboardComponent()->SetValueAsEnum("FleeBehavior", static_cast< uint8 >(NewFleeBehavior));
 	}
