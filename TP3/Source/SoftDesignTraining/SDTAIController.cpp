@@ -45,7 +45,7 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 		m_ReachedTarget = true;
 	}
 
-	DrawInteractionDebug(SelfPawn);
+	//DrawInteractionDebug(SelfPawn);
 }
 
 FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
@@ -274,7 +274,7 @@ ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerChara
 	return BestLocation;
 }
 
-void ASDTAIController::UpdateOrbitLocation()
+void ASDTAIController::UpdateOrbitLocation(float DeltaSeconds)
 {
 	if (AtJumpSegment) return;
 
@@ -283,34 +283,72 @@ void ASDTAIController::UpdateOrbitLocation()
 
 	if (!SelfPawn || !IsValid(PlayerCharacter) || !PlayerCharacter->IsPoweredUp() || PlayerCharacter->GetPowerUpTimeRemaining() <= 0.f)
 	{
+		m_PreviousPlayerDistance = -1.f;
+		m_bIsEvadingPlayer = false;
+		m_bOrbitAngleInitialized = false;
 		return;
 	}
 
-	//SetFocus(PlayerCharacter);
+	SetFocus(PlayerCharacter);
 
 	const FVector PlayerLocation = PlayerCharacter->GetActorLocation();
 	const FVector SelfLocation = SelfPawn->GetActorLocation();
 
+	const FVector PlayerVelocity = PlayerCharacter->GetVelocity().GetSafeNormal2D();
+	const FVector PlayerToAI = (SelfLocation - PlayerLocation).GetSafeNormal2D();
+
+	const float PlayerDistance = FVector::Dist2D(SelfLocation, PlayerLocation);
+	const float PlayerDirectionDot = FVector::DotProduct(PlayerVelocity, PlayerToAI);
+
+	const bool bPlayerApproaching = PlayerDirectionDot > 0.5f && m_PreviousPlayerDistance > 0.f && PlayerDistance < m_PreviousPlayerDistance;
+
+	m_PreviousPlayerDistance = PlayerDistance;
+
+	if (bPlayerApproaching)
+	{
+		m_bIsEvadingPlayer = true;
+	}
+	else if (PlayerDirectionDot < -0.3f || PlayerDistance > 650.f)
+	{
+		m_bIsEvadingPlayer = false;
+	}
+
 	constexpr float OrbitRadius = 450.f;
+	constexpr float EvadeRadius = 750.f;
 	constexpr float OrbitSpeed = 45.f;
 	constexpr float SearchStep = 30.f;
 	constexpr int MaxSearchSteps = 12;
 
-	FVector RadialDirection = (SelfLocation - PlayerLocation).GetSafeNormal2D();
+	const FVector RadialDirection = (SelfLocation - PlayerLocation).GetSafeNormal2D();
 
-	if (RadialDirection.IsNearlyZero())
+	if (!m_bOrbitAngleInitialized)
 	{
-		RadialDirection = SelfPawn->GetActorForwardVector().GetSafeNormal2D();
+		m_OrbitAngle = FMath::Atan2(RadialDirection.Y, RadialDirection.X);
+		m_bOrbitAngleInitialized = true;
 	}
 
-	m_OrbitAngle += OrbitSpeed * GetWorld()->GetDeltaSeconds() * m_OrbitDirection;
+	FVector TargetDirection;
+
+	float TargetRadius = OrbitRadius;
+
+	if (m_bIsEvadingPlayer)
+	{
+		TargetDirection = RadialDirection;
+		TargetRadius = EvadeRadius;
+	}
+	else
+	{
+		m_OrbitAngle += FMath::DegreesToRadians(OrbitSpeed) * DeltaSeconds * m_OrbitDirection;
+
+		TargetDirection = FVector(FMath::Cos(m_OrbitAngle), FMath::Sin(m_OrbitAngle), 0.f);
+	}
 
 	for (int i = 0; i < MaxSearchSteps; i++)
 	{
-		const float CandidateAngle = m_OrbitAngle + SearchStep * i * m_OrbitDirection;
+		const float CandidateAngle = FMath::DegreesToRadians(SearchStep * i * m_OrbitDirection);
 
-		const FVector CandidateDirection = RadialDirection.RotateAngleAxis(CandidateAngle, FVector::UpVector);
-		const FVector CandidateLocation = PlayerLocation + CandidateDirection * OrbitRadius;
+		const FVector CandidateDirection = TargetDirection.RotateAngleAxis(FMath::RadiansToDegrees(CandidateAngle), FVector::UpVector);
+		const FVector CandidateLocation = PlayerLocation + CandidateDirection * TargetRadius;
 
 		FHitResult Hit;
 		FCollisionQueryParams QueryParams;
@@ -320,7 +358,7 @@ void ASDTAIController::UpdateOrbitLocation()
 
 		if (!bBlocked || Hit.GetActor() == PlayerCharacter)
 		{
-			UpdateBlackboardTargetIfChanged("OrbitLocation", CandidateLocation, 0);
+			GetBlackboardComponent()->SetValueAsVector("OrbitLocation", CandidateLocation);
 			return;
 		}
 	}

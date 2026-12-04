@@ -53,7 +53,7 @@ public:
 	void UpdateCollectibleLocation();
 	void UpdatePlayerTarget();
 	void UpdateFleeLocation();
-	void UpdateOrbitLocation();
+	void UpdateOrbitLocation(float DeltaSeconds);
 	void DrawPursuitIndicator();
 	void AIStateInterrupted();
 
@@ -90,7 +90,12 @@ private:
 	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const;
 	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 
+
 	float m_OrbitAngle = 0.f;
 	float m_OrbitDirection = 1.f;
+	float m_PreviousPlayerDistance = -1.f;
+
+	bool m_bOrbitAngleInitialized = false;
+	bool m_bIsEvadingPlayer = false;
 
 };
