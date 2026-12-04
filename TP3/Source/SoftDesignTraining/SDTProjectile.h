@@ -10,9 +10,9 @@
  * 
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API ASDTProjectile : public AStaticMeshActor
+class SOFTDESIGNTRAINING_API ASDTProjectile: public AStaticMeshActor
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
 
 public:
     ASDTProjectile();
@@ -23,12 +23,13 @@ public:
     void ResetProjectile();
 
 protected:
-    float m_Speed;
     FVector m_Direction;
+    FVector m_StartingPosition;
+
+    float m_Speed;
 
     UPROPERTY(EditAnywhere)
-        float m_TimeToLive = 5.f;
+    float m_TimeToLive = 5.f;
 
     bool m_Fired = false;
-    FVector m_StartingPosition;
 };

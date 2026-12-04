@@ -9,7 +9,7 @@ class ASDTAIController;
 class UNavigationSystemV1;
 
 UCLASS()
-class SOFTDESIGNTRAINING_API UPursuitGroupSubsystem : public UWorldSubsystem, public FTickableGameObject
+class SOFTDESIGNTRAINING_API UPursuitGroupSubsystem: public UWorldSubsystem, public FTickableGameObject
 {
 	GENERATED_BODY()
 
@@ -46,18 +46,26 @@ private:
 
 	void DrawGroupDebug() const;
 
+	// Containers
 	TSet<TObjectPtr<ASDTAIController>> PursuitGroup;
 	TMap<TObjectPtr<ASDTAIController>, FVector> AssignedTargets;
-	TWeakObjectPtr<ASDTAIController> PrimaryChaser;
 
+	// Structs
 	FVector SharedLKP = FVector::ZeroVector;
 	FVector SharedPlayerVelocity = FVector::ZeroVector;
 	FVector LastValidForwardDir = FVector::ForwardVector;
-	bool bHasValidLKP = false;
 
+	// Pointers
+	TWeakObjectPtr<ASDTAIController> PrimaryChaser;
+
+	// Floats
 	float TimeSinceLastGroupLoS = 0.f;
 	float TimeSinceLastTargetUpdate = 0.f;
 
+	// Boolean
+	bool bHasValidLKP = false;
+
+	// Static constants
 	static constexpr float GroupNoLoSTimeout = 3.f;
 	static constexpr float TargetUpdateInterval = 0.12f;
 	static constexpr float FlankSearchRadius = 550.f;

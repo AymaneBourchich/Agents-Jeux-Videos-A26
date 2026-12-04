@@ -19,8 +19,22 @@ class SOFTDESIGNTRAINING_API ASDTAIController: public ASDTBaseAIController
 public:
 	ASDTAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
+	virtual void UpdatePlayerInteraction(float deltaTime) override;
+	void UpdateCollectibleLocation();
+	void UpdatePlayerTarget();
+	void UpdateFleeLocation();
+	void UpdateOrbitLocation(float DeltaSeconds);
+	void DrawPursuitIndicator();
+	void AIStateInterrupted();
+
+	bool HasLoSOnPlayer() const { return m_bHasLoSOnPlayer; }
+	void ResetToCollect();
+
 	UPROPERTY(EditDefaultsOnly, Category = AI)
 	UBehaviorTree* BehaviorTreeAsset;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	UCurveFloat* JumpCurve;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
 	float m_DetectionCapsuleHalfLength = 500.f;
@@ -30,9 +44,6 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
 	float m_DetectionCapsuleForwardStartingOffset = 100.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-	UCurveFloat* JumpCurve;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
 	float JumpApexHeight = 300.f;
@@ -49,27 +60,19 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = AI)
 	bool Landing = false;
 
-	virtual void UpdatePlayerInteraction(float deltaTime) override;
-	void UpdateCollectibleLocation();
-	void UpdatePlayerTarget();
-	void UpdateFleeLocation();
-	void UpdateOrbitLocation(float DeltaSeconds);
-	void DrawPursuitIndicator();
-	void AIStateInterrupted();
-
-	bool HasLoSOnPlayer() const { return m_bHasLoSOnPlayer; }
-	void ResetToCollect();
-
 protected:
-	bool HasLoSOnHit(const FHitResult& hit);
 	void PlayerInteractionLoSUpdate();
 	void OnPlayerInteractionNoLosDone();
+	bool HasLoSOnHit(const FHitResult& hit);
 
 	FVector m_JumpTarget;
 	FRotator m_ObstacleAvoidanceRotation;
+
 	FTimerHandle m_PlayerInteractionNoLosTimer;
-	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
 	ASDTCollectible* CurrentTargetCollectible = nullptr;
+
+	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
+
 	bool m_bHasLoSOnPlayer = false;
 
 private:
@@ -79,10 +82,13 @@ private:
 	FHitResult DetectPlayerInCapsule(APawn* SelfPawn) const;
 	void DrawInteractionDebug(APawn* SelfPawn) const;
 	bool IsCurrentCollectibleStillValid() const;
+
 	ASDTCollectible* FindRandomAvailableCollectible() const;
 	ASDTFleeLocation* FindBestFleeLocation(ACharacter* PlayerCharacter) const;
+
 	//float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const;
 	float ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter, const ASDTProjectile* Trap) const;
+
 	void UpdateBlackboardTargetIfChanged(FName KeyName, const FVector& NewTarget, float MinShiftDistance);
 	void UpdateIndividualFleeLoSTimer();
 
@@ -90,12 +96,12 @@ private:
 	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const;
 	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 
-
+	// Floats
 	float m_OrbitAngle = 0.f;
 	float m_OrbitDirection = 1.f;
 	float m_PreviousPlayerDistance = -1.f;
 
+	// Booleans
 	bool m_bOrbitAngleInitialized = false;
 	bool m_bIsEvadingPlayer = false;
-
 };
