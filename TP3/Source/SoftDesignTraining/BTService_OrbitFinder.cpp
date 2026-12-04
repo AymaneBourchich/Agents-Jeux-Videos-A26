@@ -18,5 +18,5 @@ void UBTService_OrbitFinder::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* 
 
 	if (!Controller)return;
 
-	//Controller->UpdateFleeLocation();
+	Controller->UpdateOrbitLocation();
 }

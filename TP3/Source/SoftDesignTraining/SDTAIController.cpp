@@ -44,7 +44,7 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 		m_ReachedTarget = true;
 	}
 
-	// DrawInteractionDebug(SelfPawn);
+	DrawInteractionDebug(SelfPawn);
 }
 
 FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
@@ -64,28 +64,47 @@ FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
 	return BestHit;
 }
 
+//void ASDTAIController::DrawInteractionDebug(APawn* SelfPawn) const
+//{
+//	FString DebugState = TEXT("Collect");
+//	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
+//	{
+//		DebugState = TEXT("Chase");
+//	}
+//	else if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
+//	{
+//		DebugState = TEXT("Flee");
+//	}
+//
+//	const FVector Forward = SelfPawn->GetActorForwardVector();
+//	const FVector CapsuleCenter = SelfPawn->GetActorLocation() + Forward * (m_DetectionCapsuleForwardStartingOffset + m_DetectionCapsuleHalfLength);
+//	const FQuat CapsuleRot = SelfPawn->GetActorQuat() * SelfPawn->GetActorUpVector().ToOrientationQuat();
+//
+//	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 5.f), DebugState, SelfPawn, FColor::Orange, 0.f, false);
+//	DrawDebugCapsule(GetWorld(), CapsuleCenter, m_DetectionCapsuleHalfLength, m_DetectionCapsuleRadius, CapsuleRot, FColor::Blue);
+//}
+
 void ASDTAIController::DrawInteractionDebug(APawn* SelfPawn) const
 {
 	FString DebugState = TEXT("Collect");
+
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
 	{
 		DebugState = TEXT("Chase");
 	}
 	else if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
 	{
-		DebugState = TEXT("Flee");
+		DebugState = GetBlackboardComponent()->GetValueAsEnum("FleeBehavior") == static_cast< uint8 >(EFleeBehavior::Orbit)
+			? TEXT("Orbit")
+			: TEXT("Flee");
 	}
 
-	const FVector Forward = SelfPawn->GetActorForwardVector();
-	const FVector CapsuleCenter = SelfPawn->GetActorLocation() + Forward * (m_DetectionCapsuleForwardStartingOffset + m_DetectionCapsuleHalfLength);
-	const FQuat CapsuleRot = SelfPawn->GetActorQuat() * SelfPawn->GetActorUpVector().ToOrientationQuat();
-
-	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 5.f), DebugState, SelfPawn, FColor::Orange, 0.f, false);
-	DrawDebugCapsule(GetWorld(), CapsuleCenter, m_DetectionCapsuleHalfLength, m_DetectionCapsuleRadius, CapsuleRot, FColor::Blue);
+	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 120.f), DebugState, SelfPawn, FColor::Orange, 0.f, true);
 }
 
 void ASDTAIController::UpdateCollectibleLocation()
 {
+
 	if (AtJumpSegment || IsCurrentCollectibleStillValid())
 	{
 		return;
@@ -206,7 +225,38 @@ ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerChara
 
 void ASDTAIController::UpdateOrbitLocation()
 {
+	if (AtJumpSegment) return;
 
+	APawn* SelfPawn = GetPawn();
+	ASoftDesignTrainingMainCharacter* PlayerCharacter = Cast<ASoftDesignTrainingMainCharacter>(UGameplayStatics::GetPlayerCharacter(GetWorld(), 0));
+
+	if (!SelfPawn || !IsValid(PlayerCharacter) || !PlayerCharacter->IsPoweredUp() || PlayerCharacter->GetPowerUpTimeRemaining() <= 0.f)
+	{
+		return;
+	}
+
+	const FVector PlayerLocation = PlayerCharacter->GetActorLocation();
+	const FVector SelfLocation = SelfPawn->GetActorLocation();
+
+	constexpr float OrbitRadius = 450.f;
+	constexpr float OrbitSpeed = 45.f;
+
+	FVector RadialDirection = (SelfLocation - PlayerLocation).GetSafeNormal2D();
+
+	if (RadialDirection.IsNearlyZero())
+	{
+		RadialDirection = SelfPawn->GetActorForwardVector().GetSafeNormal2D();
+	}
+
+	m_OrbitAngle += OrbitSpeed * GetWorld()->GetDeltaSeconds() * m_OrbitDirection;
+
+	const FVector OrbitDirection = RadialDirection.RotateAngleAxis(m_OrbitAngle, FVector::UpVector);
+	const FVector OrbitLocation = PlayerLocation + OrbitDirection * OrbitRadius;
+
+	DrawDebugSphere(GetWorld(), PlayerLocation, OrbitRadius, 32, FColor::Green, false, 2.5f, 0, 2.f);
+	DrawDebugSphere(GetWorld(), OrbitLocation, 25.f, 12, FColor::Red, false, 2.5f);
+
+	UpdateBlackboardTargetIfChanged("OrbitLocation", OrbitLocation, 80.f);
 }
 
 float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
@@ -433,7 +483,8 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
 	{
-		const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
+		//const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
+		const EFleeBehavior NewFleeBehavior = EFleeBehavior::Orbit;
 
 		GetBlackboardComponent()->SetValueAsEnum("FleeBehavior", static_cast< uint8 >(NewFleeBehavior));
 	}

@@ -88,4 +88,7 @@ private:
 	void GetHightestPriorityDetectionHit(const TArray<FHitResult>& hits, FHitResult& outDetectionHit) const;
 	void UpdatePlayerInteractionBehavior(const FHitResult& detectionHit, float deltaTime);
 
+	float m_OrbitAngle = 0.f;
+	float m_OrbitDirection = 1.f;
+
 };
