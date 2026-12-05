@@ -17,3 +17,10 @@ enum class EFleeBehavior: uint8
 	Flee,
 	Orbit
 };
+
+UENUM(BlueprintType)
+enum class EChaseBehavior: uint8
+{
+	Chase,
+	Intercept
+};

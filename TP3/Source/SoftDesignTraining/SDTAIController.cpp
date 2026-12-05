@@ -12,6 +12,7 @@
 #include "SoftDesignTrainingMainCharacter.h"
 #include "SDTProjectile.h"
 #include "SoftDesignTraining.h"
+#include "SoftDesignTrainingPlayerController.h"
 
 ASDTAIController::ASDTAIController(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USDTPathFollowingComponent>(TEXT("PathFollowingComponent")))
@@ -45,7 +46,7 @@ void ASDTAIController::UpdatePlayerInteraction(float deltaTime)
 		m_ReachedTarget = true;
 	}
 
-	//DrawInteractionDebug(SelfPawn);
+	DrawInteractionDebug(SelfPawn);
 }
 
 FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
@@ -84,6 +85,53 @@ FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
 //	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 5.f), DebugState, SelfPawn, FColor::Orange, 0.f, false);
 //	DrawDebugCapsule(GetWorld(), CapsuleCenter, m_DetectionCapsuleHalfLength, m_DetectionCapsuleRadius, CapsuleRot, FColor::Blue);
 //}
+
+void ASDTAIController::UpdateInterceptLocation()
+{
+	ASoftDesignTrainingPlayerController* PlayerController = Cast<ASoftDesignTrainingPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0));
+
+	if (!IsValid(PlayerController)) return;
+
+
+	if (IsValid(CurrentInterceptTarget) && !CurrentInterceptTarget->IsOnCooldown())
+	{
+		GetBlackboardComponent()->SetValueAsVector("InterceptLocation", CurrentInterceptTarget->GetActorLocation());
+		return;
+	}
+
+	CurrentInterceptTarget = nullptr;
+
+	TArray<ASDTCollectible*> PrioritizedCollectibles = PlayerController->GetPrioritizedCollectibles();
+
+	if (PrioritizedCollectibles.IsEmpty())
+	{
+		GetBlackboardComponent()->SetValueAsEnum("ChaseBehavior", static_cast< uint8 >(EChaseBehavior::Chase));
+		return;
+	}
+
+	const int32 CandidateCount = FMath::Min(3, PrioritizedCollectibles.Num());
+	const int32 TotalWeight = CandidateCount * (CandidateCount + 1) / 2;
+
+	int32 RandomWeight = FMath::RandRange(1, TotalWeight);
+	int32 RandomIndex = 0;
+
+	for (int32 i = 0; i < CandidateCount; i++)
+	{
+		RandomWeight -= CandidateCount - i;
+
+		if (RandomWeight <= 0)
+		{
+			RandomIndex = i;
+			break;
+		}
+	}
+
+	CurrentInterceptTarget = PrioritizedCollectibles[RandomIndex];
+
+	if (!IsValid(CurrentInterceptTarget) || CurrentInterceptTarget->IsOnCooldown()) return;
+
+	GetBlackboardComponent()->SetValueAsVector("InterceptLocation", CurrentInterceptTarget->GetActorLocation());
+}
 
 void ASDTAIController::DrawInteractionDebug(APawn* SelfPawn) const
 {
@@ -614,9 +662,13 @@ void ASDTAIController::UpdatePlayerInteractionBehavior(const FHitResult& detecti
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
 	{
 		const EFleeBehavior NewFleeBehavior = FMath::RandRange(1, 100) <= 70 ? EFleeBehavior::Flee : EFleeBehavior::Orbit;
-
-
 		GetBlackboardComponent()->SetValueAsEnum("FleeBehavior", static_cast< uint8 >(NewFleeBehavior));
+	}
+
+	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
+	{
+		const EChaseBehavior NewChaseBehavior = FMath::RandRange(1, 100) <= 50 ? EChaseBehavior::Chase : EChaseBehavior::Intercept;
+		GetBlackboardComponent()->SetValueAsEnum("ChaseBehavior", static_cast< uint8 >(NewChaseBehavior));
 	}
 
 	if (UPursuitGroupSubsystem* Group = GetWorld()->GetSubsystem<UPursuitGroupSubsystem>())

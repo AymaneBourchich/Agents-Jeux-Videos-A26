@@ -12,7 +12,6 @@ class ASoftDesignTrainingPlayerController: public APlayerController
 public:
 	ASoftDesignTrainingPlayerController();
 	void DrawPlayerSearchRadius() const;
-	virtual void Tick(float DeltaTime) override;
 	TArray<ASDTCollectible*> GetPrioritizedCollectibles() const;
 	bool IsCollectibleWithinRadius(const ASDTCollectible* Collectible) const;
 
@@ -23,7 +22,7 @@ protected:
 		bool bHasLoS;
 		float DistanceSquared;
 	};
-	float m_CollectibleDetectionRadius = 1000.f;
+	float m_CollectibleDetectionRadius = 2000.f;
 	virtual void SetupInputComponent() override;
 
 	void MoveForward(float axisValue);

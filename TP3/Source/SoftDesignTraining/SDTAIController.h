@@ -20,10 +20,15 @@ public:
 	ASDTAIController(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual void UpdatePlayerInteraction(float deltaTime) override;
+
 	void UpdateCollectibleLocation();
+
 	void UpdatePlayerTarget();
+	void UpdateInterceptLocation();
+
 	void UpdateFleeLocation();
 	void UpdateOrbitLocation(float DeltaSeconds);
+
 	void DrawPursuitIndicator();
 	void AIStateInterrupted();
 
@@ -72,6 +77,7 @@ protected:
 
 	FTimerHandle m_PlayerInteractionNoLosTimer;
 	ASDTCollectible* CurrentTargetCollectible = nullptr;
+	ASDTCollectible* CurrentInterceptTarget = nullptr;
 
 	EPlayerInteractionBehavior m_PlayerInteractionBehavior;
 

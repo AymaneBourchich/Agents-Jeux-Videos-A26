@@ -83,6 +83,7 @@ TArray<ASDTCollectible*> ASoftDesignTrainingPlayerController::GetCollectiblesInR
 		if (FVector::DistSquared(PlayerLocation, Collectible->GetActorLocation()) <= RadiusSquared)
 		{
 			FoundCollectibles.Add(Collectible);
+			DrawDebugSphere(GetWorld(), Collectible->GetActorLocation(), 100.f, 16, FColor::Cyan, false, 0.05f, 0, 2.f);
 		}
 	}
 
@@ -147,7 +148,7 @@ TArray<ASDTCollectible*> ASoftDesignTrainingPlayerController::SortCollectibleCan
 TArray<ASDTCollectible*> ASoftDesignTrainingPlayerController::GetPrioritizedCollectibles() const
 {
 	TArray<ASDTCollectible*> Collectibles = GetCollectiblesInRadius();
-	return SortCollectibleCandidates(Collectibles);
+	return Collectibles;
 }
 
 bool ASoftDesignTrainingPlayerController::IsCollectibleWithinRadius(const ASDTCollectible* Collectible) const
@@ -159,11 +160,3 @@ bool ASoftDesignTrainingPlayerController::IsCollectibleWithinRadius(const ASDTCo
 	return FVector::DistSquared(PlayerPawn->GetActorLocation(), Collectible->GetActorLocation()) <= FMath::Square(m_CollectibleDetectionRadius);
 }
 
-
-void ASoftDesignTrainingPlayerController::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-
-	//DrawPlayerSearchRadius();
-	GetPrioritizedCollectibles();
-}
