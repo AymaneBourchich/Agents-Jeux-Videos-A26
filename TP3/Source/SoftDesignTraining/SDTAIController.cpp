@@ -24,8 +24,6 @@ void ASDTAIController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	//m_PlayerCharacter = Cast<ASoftDesignTrainingMainCharacter>(UGameplayStatics::GetPlayerCharacter(GetWorld(), 0));
-
 	RunBehaviorTree(BehaviorTreeAsset);
 	UpdateCollectibleLocation();
 }
@@ -66,25 +64,6 @@ FHitResult ASDTAIController::DetectPlayerInCapsule(APawn* SelfPawn) const
 	return BestHit;
 }
 
-//void ASDTAIController::DrawInteractionDebug(APawn* SelfPawn) const
-//{
-//	FString DebugState = TEXT("Collect");
-//	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
-//	{
-//		DebugState = TEXT("Chase");
-//	}
-//	else if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
-//	{
-//		DebugState = TEXT("Flee");
-//	}
-//
-//	const FVector Forward = SelfPawn->GetActorForwardVector();
-//	const FVector CapsuleCenter = SelfPawn->GetActorLocation() + Forward * (m_DetectionCapsuleForwardStartingOffset + m_DetectionCapsuleHalfLength);
-//	const FQuat CapsuleRot = SelfPawn->GetActorQuat() * SelfPawn->GetActorUpVector().ToOrientationQuat();
-//
-//	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 5.f), DebugState, SelfPawn, FColor::Orange, 0.f, false);
-//	DrawDebugCapsule(GetWorld(), CapsuleCenter, m_DetectionCapsuleHalfLength, m_DetectionCapsuleRadius, CapsuleRot, FColor::Blue);
-//}
 
 void ASDTAIController::UpdateInterceptLocation()
 {
@@ -101,7 +80,7 @@ void ASDTAIController::UpdateInterceptLocation()
 
 	CurrentInterceptTarget = nullptr;
 
-	TArray<ASDTCollectible*> PrioritizedCollectibles = PlayerController->GetPrioritizedCollectibles();
+	TArray<ASDTCollectible*> PrioritizedCollectibles = PlayerController->GetCollectiblesInRadius();
 
 	if (PrioritizedCollectibles.IsEmpty())
 	{
@@ -109,23 +88,7 @@ void ASDTAIController::UpdateInterceptLocation()
 		return;
 	}
 
-	const int32 CandidateCount = FMath::Min(3, PrioritizedCollectibles.Num());
-	const int32 TotalWeight = CandidateCount * (CandidateCount + 1) / 2;
-
-	int32 RandomWeight = FMath::RandRange(1, TotalWeight);
-	int32 RandomIndex = 0;
-
-	for (int32 i = 0; i < CandidateCount; i++)
-	{
-		RandomWeight -= CandidateCount - i;
-
-		if (RandomWeight <= 0)
-		{
-			RandomIndex = i;
-			break;
-		}
-	}
-
+	const int32 RandomIndex = FMath::RandRange(0, PrioritizedCollectibles.Num() - 1);
 	CurrentInterceptTarget = PrioritizedCollectibles[RandomIndex];
 
 	if (!IsValid(CurrentInterceptTarget) || CurrentInterceptTarget->IsOnCooldown()) return;
@@ -139,17 +102,16 @@ void ASDTAIController::DrawInteractionDebug(APawn* SelfPawn) const
 
 	if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Chase)
 	{
-		DebugState = TEXT("Chase");
+		DebugState = GetBlackboardComponent()->GetValueAsEnum("ChaseBehavior") == static_cast<uint8>(EChaseBehavior::Intercept) ? TEXT("Intercept") : TEXT("Chase");
 	}
 	else if (m_PlayerInteractionBehavior == EPlayerInteractionBehavior::PlayerInteractionBehavior_Flee)
 	{
-		DebugState = GetBlackboardComponent()->GetValueAsEnum("FleeBehavior") == static_cast< uint8 >(EFleeBehavior::Orbit)
-			? TEXT("Orbit")
-			: TEXT("Flee");
+		DebugState = GetBlackboardComponent()->GetValueAsEnum("FleeBehavior") == static_cast<uint8>(EFleeBehavior::Orbit) ? TEXT("Orbit") : TEXT("Flee");
 	}
 
-	DrawDebugString(GetWorld(), FVector(0.f, 0.f, 120.f), DebugState, SelfPawn, FColor::Orange, 0.f, true);
+	DrawDebugString(GetWorld(), SelfPawn->GetActorLocation() + FVector(0.f, 0.f, 50.f), DebugState, nullptr, FColor::Blue, 0.1f, true, 2.0f);
 }
+
 
 void ASDTAIController::UpdateCollectibleLocation()
 {
@@ -246,29 +208,6 @@ void ASDTAIController::UpdateFleeLocation()
 	}
 }
 
-//ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerCharacter) const
-//{
-//	float BestScore = -FLT_MAX;
-//	ASDTFleeLocation* BestLocation = nullptr;
-//
-//	for (TActorIterator<ASDTFleeLocation> It(GetWorld(), ASDTFleeLocation::StaticClass()); It; ++It)
-//	{
-//		ASDTFleeLocation* Candidate = *It;
-//		if (!IsValid(Candidate))
-//		{
-//			continue;
-//		}
-//
-//		const float Score = ScoreFleeLocation(Candidate, PlayerCharacter);
-//		if (Score > BestScore)
-//		{
-//			BestScore = Score;
-//			BestLocation = Candidate;
-//		}
-//	}
-//
-//	return BestLocation;
-//}
 ASDTFleeLocation* ASDTAIController::FindBestFleeLocation(ACharacter* PlayerCharacter) const
 {
 	float BestScore = -FLT_MAX;
@@ -439,19 +378,6 @@ float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, 
 	return DistToPlayer + AngleDeg * 100.f + TrapBonus;
 }
 
-//float ASDTAIController::ScoreFleeLocation(const ASDTFleeLocation* FleeLocation, const ACharacter* PlayerCharacter) const
-//{
-//	const FVector SelfLoc = GetPawn()->GetActorLocation();
-//	const FVector PlayerLoc = PlayerCharacter->GetActorLocation();
-//	const FVector FleeLoc = FleeLocation->GetActorLocation();
-//
-//	const float DistToPlayer = FVector::Dist(FleeLoc, PlayerLoc);
-//	const FVector SelfToPlayer = (PlayerLoc - SelfLoc).GetSafeNormal();
-//	const FVector SelfToFlee = (FleeLoc - SelfLoc).GetSafeNormal();
-//	const float AngleDeg = FMath::RadiansToDegrees(acosf(FMath::Clamp(FVector::DotProduct(SelfToPlayer, SelfToFlee), -1.f, 1.f)));
-//
-//	return DistToPlayer + AngleDeg * 100.f;
-//}
 
 void ASDTAIController::UpdateBlackboardTargetIfChanged(FName KeyName, const FVector& NewTarget, float MinShiftDistance)
 {
