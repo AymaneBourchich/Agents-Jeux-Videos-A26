@@ -12,9 +12,10 @@
  * 
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API ASDTProjectileSpawner : public AStaticMeshActor
+class SOFTDESIGNTRAINING_API ASDTProjectileSpawner: public AStaticMeshActor
 {
-	GENERATED_BODY()
+    GENERATED_BODY()
+
 public:
     // Sets default values for this actor's properties
     ASDTProjectileSpawner();
@@ -26,22 +27,23 @@ protected:
     void FireProjectile();
     void ResetOldestProjectile();
 
+    UPROPERTY(EditAnywhere)
+    FVector m_ShotDirection;
+
     UPROPERTY(EditDefaultsOnly, Category = "ActorSpawning")
-        TSubclassOf<ASDTProjectile> m_SDTProjectileBP;
-
-    UPROPERTY(EditAnywhere)
-        float m_TimeToShoot = 1.f;
-
-    UPROPERTY(EditAnywhere)
-        FVector m_ShotDirection;
-
-    UPROPERTY(EditAnywhere)
-        float m_ShotSpeed = 400.f;
-
-    UPROPERTY(EditAnywhere)
-        int32 m_MaxSimultaneousProjectiles = 5;
+    TSubclassOf<ASDTProjectile> m_SDTProjectileBP;
 
     FTimerHandle m_ShotCooldownTimer;
     TArray<ASDTProjectile*> m_Projectiles;
+
+    UPROPERTY(EditAnywhere)
+    float m_TimeToShoot = 1.f;
+
+    UPROPERTY(EditAnywhere)
+    float m_ShotSpeed = 400.f;
+
+    UPROPERTY(EditAnywhere)
+    int32 m_MaxSimultaneousProjectiles = 5;
+
     int32 m_OldestProjectileIndex = 0;
 };

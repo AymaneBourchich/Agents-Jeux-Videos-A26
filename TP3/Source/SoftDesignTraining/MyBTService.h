@@ -5,17 +5,13 @@
 #include "MyBTService.generated.h"
 
 UCLASS()
-class SOFTDESIGNTRAINING_API UMyBTService : public UBTService
+class SOFTDESIGNTRAINING_API UMyBTService: public UBTService
 {
-    GENERATED_BODY()
+	GENERATED_BODY()
 
 public:
-    UMyBTService();
+	UMyBTService();
 
 protected:
-    virtual void TickNode(
-        UBehaviorTreeComponent& OwnerComp,
-        uint8* NodeMemory,
-        float DeltaSeconds
-    ) override;
+	virtual void TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds) override;
 };

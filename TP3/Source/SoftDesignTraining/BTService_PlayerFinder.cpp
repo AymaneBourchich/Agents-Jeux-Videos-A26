@@ -11,6 +11,7 @@ UBTService_PlayerFinder::UBTService_PlayerFinder()
 
 void UBTService_PlayerFinder::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
+	UE_LOG(LogTemp, Warning, TEXT("UBTService_PlayerFinder called"));
 	Super::TickNode(OwnerComp, NodeMemory, DeltaSeconds);
 
 	ASDTAIController* Controller = Cast<ASDTAIController>(OwnerComp.GetAIOwner());

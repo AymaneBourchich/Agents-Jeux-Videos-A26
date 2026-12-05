@@ -10,20 +10,20 @@
 
 ASoftDesignTrainingMainCharacter::ASoftDesignTrainingMainCharacter()
 {
-    m_IsPoweredUp = false;
+	m_IsPoweredUp = false;
 
-    // Create a camera boom...
-    m_CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
-    m_CameraBoom->SetupAttachment(RootComponent);
-    m_CameraBoom->SetUsingAbsoluteRotation(true); // Don't want arm to rotate when character does
-    m_CameraBoom->TargetArmLength = 800.f;
-    m_CameraBoom->SetRelativeRotation(FRotator(-60.f, 0.f, 0.f));
-    m_CameraBoom->bDoCollisionTest = false; // Don't want to pull camera in when it collides with level
+	// Create a camera boom...
+	m_CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	m_CameraBoom->SetupAttachment(RootComponent);
+	m_CameraBoom->SetUsingAbsoluteRotation(true); // Don't want arm to rotate when character does
+	m_CameraBoom->TargetArmLength = 800.f;
+	m_CameraBoom->SetRelativeRotation(FRotator(-60.f, 0.f, 0.f));
+	m_CameraBoom->bDoCollisionTest = false; // Don't want to pull camera in when it collides with level
 
-                                            // Create a camera...
-    m_TopDownCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
-    m_TopDownCameraComponent->SetupAttachment(m_CameraBoom, USpringArmComponent::SocketName);
-    m_TopDownCameraComponent->bUsePawnControlRotation = false; // Camera does not rotate relative to arm;
+	// Create a camera...
+	m_TopDownCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
+	m_TopDownCameraComponent->SetupAttachment(m_CameraBoom, USpringArmComponent::SocketName);
+	m_TopDownCameraComponent->bUsePawnControlRotation = false; // Camera does not rotate relative to arm;
 }
 
 void ASoftDesignTrainingMainCharacter::OnBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -49,6 +49,11 @@ void ASoftDesignTrainingMainCharacter::Die()
 	Super::Die();
 }
 
+float ASoftDesignTrainingMainCharacter::GetPowerUpTimeRemaining() const
+{
+	return GetWorld()->GetTimerManager().GetTimerRemaining(m_PowerUpTimer);
+}
+
 void ASoftDesignTrainingMainCharacter::OnCollectPowerUp()
 {
 	m_IsPoweredUp = true;
@@ -64,9 +69,9 @@ void ASoftDesignTrainingMainCharacter::OnCollectPowerUp()
 
 void ASoftDesignTrainingMainCharacter::OnPowerUpDone()
 {
-    m_IsPoweredUp = false;
+	m_IsPoweredUp = false;
 
-    GetMesh()->SetMaterial(0, nullptr);
+	GetMesh()->SetMaterial(0, nullptr);
 
-    GetWorld()->GetTimerManager().ClearTimer(m_PowerUpTimer);
+	GetWorld()->GetTimerManager().ClearTimer(m_PowerUpTimer);
 }

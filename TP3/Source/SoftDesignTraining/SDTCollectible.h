@@ -7,23 +7,26 @@
 #include "SDTCollectible.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
-class SOFTDESIGNTRAINING_API ASDTCollectible : public AStaticMeshActor
+class SOFTDESIGNTRAINING_API ASDTCollectible: public AStaticMeshActor
 {
 	GENERATED_BODY()
 public:
-    ASDTCollectible();
+	ASDTCollectible();
 
-    void Collect();
-    void OnCooldownDone();
-    bool IsOnCooldown();
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
-    float m_CollectCooldownDuration = 10.f;
+	void Collect();
+	void OnCooldownDone();
+	bool IsOnCooldown();
 
 protected:
-    FTimerHandle m_CollectCooldownTimer;
-	
+	FTimerHandle m_CollectCooldownTimer;
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = AI)
+	float m_CollectCooldownDuration = 10.f;
+
+
+
 };

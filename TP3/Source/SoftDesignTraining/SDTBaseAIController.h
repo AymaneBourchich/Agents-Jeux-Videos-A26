@@ -22,7 +22,6 @@ public:
 protected:
     virtual void RotationUpdate(float deltaTime) {};
     virtual void ImpulseToDirection(float deltaTime) {};
-
     bool m_ReachedTarget;
 private:
     virtual void GoToBestTarget(float deltaTime) {};
